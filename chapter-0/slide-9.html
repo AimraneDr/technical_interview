@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="en" class="h-full">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Boston English Center – Banking Quiz</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+
+    <script>
+      tailwind.config = {
+        darkMode: "class",
+        theme: { extend: { fontFamily: { sans: ["Plus Jakarta Sans", "ui-sans-serif", "system-ui"] } } },
+      };
+      function applyInitialTheme() {
+        const saved = localStorage.getItem("editor-theme-preference");
+        const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.classList.toggle("dark", saved ? saved === "dark" : prefersDark);
+      }
+      applyInitialTheme();
+      window.addEventListener("message", (e) => {
+        if (e.data?.type === "SET_THEME") {
+          document.documentElement.classList.toggle("dark", e.data.theme === "dark");
+          localStorage.setItem("editor-theme-preference", e.data.theme);
+        }
+      });
+    </script>
+
+    <style>
+      ::-webkit-scrollbar { width: 4px; }
+      ::-webkit-scrollbar-track { background: transparent; }
+      ::-webkit-scrollbar-thumb { background: rgba(99,102,241,0.25); border-radius: 99px; }
+
+      /* ── option button ── */
+      .opt-btn {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        width: 100%;
+        text-align: left;
+        border-radius: 1.1rem;
+        padding: 14px 16px;
+        font-weight: 700;
+        font-size: 0.92rem;
+        border: 2px solid rgba(255,255,255,0.7);
+        background: rgba(255,255,255,0.5);
+        backdrop-filter: blur(8px);
+        transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+        cursor: pointer;
+        overflow: hidden;
+      }
+      .dark .opt-btn {
+        border-color: rgba(51,65,85,0.7);
+        background: rgba(15,23,42,0.45);
+        color: #e2e8f0;
+      }
+      .opt-btn:hover:not(:disabled) {
+        border-color: rgba(99,102,241,0.45);
+        box-shadow: 0 4px 16px rgba(99,102,241,0.1);
+      }
+
+      .opt-letter {
+        width: 30px; height: 30px;
+        border-radius: 8px;
+        display: flex; align-items: center; justify-content: center;
+        font-size: 11px; font-weight: 900;
+        flex-shrink: 0;
+        background: rgba(99,102,241,0.1);
+        color: #6366f1;
+        transition: all 0.2s ease;
+      }
+      .dark .opt-letter {
+        background: rgba(99,102,241,0.2);
+        color: #a5b4fc;
+      }
+
+      .opt-btn.correct {
+        border-color: #10b981 !important;
+        background: rgba(16,185,129,0.08) !important;
+        pointer-events: none;
+      }
+      .opt-btn.correct .opt-letter {
+        background: #10b981 !important;
+        color: white !important;
+      }
+      .opt-btn.wrong {
+        border-color: #f43f5e !important;
+        background: rgba(244,63,94,0.07) !important;
+        pointer-events: none;
+        opacity: 0.8;
+      }
+      .opt-btn.wrong .opt-letter {
+        background: #f43f5e !important;
+        color: white !important;
+      }
+      .opt-btn.dimmed {
+        opacity: 0.4;
+        pointer-events: none;
+      }
+
+      .opt-result {
+        margin-left: auto;
+        flex-shrink: 0;
+        font-size: 15px;
+        opacity: 0;
+        transition: opacity 0.2s ease 0.1s;
+      }
+      .opt-btn.correct .opt-result,
+      .opt-btn.wrong .opt-result { opacity: 1; }
+
+      /* ── feedback strip ── */
+      .feedback-strip {
+        border-radius: 1rem;
+        padding: 11px 16px;
+        font-size: 13px;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        max-height: 0;
+        overflow: hidden;
+        opacity: 0;
+        transition: max-height 0.3s ease, opacity 0.25s ease, margin 0.3s ease;
+      }
+      .feedback-strip.show { max-height: 60px; opacity: 1; margin-top: 10px; }
+      .feedback-strip.good { background: rgba(16,185,129,0.1); border: 1.5px solid rgba(16,185,129,0.3); color: #059669; }
+      .dark .feedback-strip.good { color: #34d399; }
+      .feedback-strip.bad  { background: rgba(244,63,94,0.08); border: 1.5px solid rgba(244,63,94,0.28); color: #e11d48; }
+      .dark .feedback-strip.bad  { color: #fb7185; }
+
+      /* ── progress bar ── */
+      #q-progress-bar {
+        height: 4px;
+        border-radius: 2px;
+        background: linear-gradient(to right, #6366f1, #3b82f6);
+        transition: width 0.5s cubic-bezier(0.4,0,0.2,1);
+      }
+
+      /* ── next btn ── */
+      #next-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+      #next-btn:not(:disabled):hover { opacity: 0.9; }
+      #next-btn:not(:disabled):active { transform: scale(0.97); }
+      #next-btn { transition: opacity 0.15s ease, transform 0.15s ease; }
+
+      /* ── score ring ── */
+      .score-ring {
+        width: 96px; height: 96px;
+        border-radius: 50%;
+        border: 5px solid #6366f1;
+        display: flex; align-items: center; justify-content: center; flex-direction: column;
+        box-shadow: 0 0 0 10px rgba(99,102,241,0.08);
+      }
+
+      /* ── start / score screen ── */
+      .phase { transition: opacity 0.3s ease; }
+      .phase.hidden { display: none !important; }
+
+      /* ── entrance ── */
+      #start-phase { opacity: 0; }
+    </style>
+  </head>
+
+  <body class="h-full overflow-x-hidden bg-slate-50 text-slate-900 dark:bg-slate-900 dark:text-slate-50">
+
+    <!-- Background blobs -->
+    <div class="pointer-events-none fixed inset-0 z-0">
+      <div class="absolute -top-28 -left-28 h-80 w-80 rounded-full bg-indigo-500/15 blur-3xl dark:bg-indigo-500/25"></div>
+      <div class="absolute -bottom-36 -right-28 h-96 w-96 rounded-full bg-blue-500/10 blur-3xl dark:bg-blue-500/20"></div>
+      <div class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-96 w-96 rounded-full bg-violet-400/5 blur-3xl dark:bg-violet-500/8"></div>
+    </div>
+
+    <main class="relative z-10 min-h-[100dvh] flex flex-col items-center justify-center px-5 py-8 lg:px-12">
+      <div class="w-full max-w-[720px] flex flex-col gap-6">
+
+        <section id="start-phase" class="phase flex flex-col items-center text-center gap-6 py-8">
+
+          <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-indigo-500 to-blue-500 flex items-center justify-center shadow-lg shadow-indigo-500/25 text-2xl">
+            📝
+          </div>
+
+          <div>
+            <div class="inline-flex items-center gap-2 rounded-full bg-indigo-50 border border-indigo-100 dark:bg-indigo-500/15 dark:border-indigo-500/25 px-4 py-1.5 mb-3">
+              <span class="h-1.5 w-1.5 rounded-full bg-indigo-500 animate-pulse"></span>
+              <span class="text-[10.5px] font-extrabold uppercase tracking-widest text-indigo-600 dark:text-indigo-300">Comprehension Quiz</span>
+            </div>
+            <h1 class="text-3xl font-black tracking-tight lg:text-5xl leading-none">
+              Banking <span class="bg-gradient-to-br from-indigo-600 to-blue-500 bg-clip-text text-transparent">Quiz</span>
+            </h1>
+            <p class="text-sm font-semibold text-slate-400 dark:text-slate-500 mt-3">Test your knowledge of the new banking vocabulary.</p>
+          </div>
+
+          <button
+            onclick="startQuiz()"
+            class="flex items-center gap-3 rounded-2xl bg-slate-900 dark:bg-white dark:text-slate-900 text-white px-10 py-4 text-sm font-black uppercase tracking-widest shadow-lg transition-opacity hover:opacity-90 active:scale-95"
+          >
+            Start Quiz ⚡
+          </button>
+
+        </section>
+
+        <section id="quiz-phase" class="phase hidden flex-col gap-5">
+
+          <!-- header -->
+          <div class="flex items-end justify-between gap-4 flex-wrap">
+            <div>
+              <div class="inline-flex items-center gap-2 rounded-full bg-indigo-50 border border-indigo-100 dark:bg-indigo-500/15 dark:border-indigo-500/25 px-4 py-1.5 mb-2">
+                <span class="h-1.5 w-1.5 rounded-full bg-indigo-500 animate-pulse"></span>
+                <span class="text-[10.5px] font-extrabold uppercase tracking-widest text-indigo-600 dark:text-indigo-300">Comprehension Quiz</span>
+              </div>
+              <h2 class="text-3xl font-black tracking-tight lg:text-4xl">
+                Banking <span class="bg-gradient-to-br from-indigo-600 to-blue-500 bg-clip-text text-transparent">Quiz</span>
+              </h2>
+            </div>
+            <!-- progress pill -->
+            <div class="flex items-center gap-3 bg-white/50 dark:bg-slate-800/50 backdrop-blur-sm border border-white/60 dark:border-slate-700/50 rounded-2xl px-4 py-2.5 shadow-sm">
+              <span id="q-counter" class="text-xs font-black text-indigo-500 dark:text-indigo-400 whitespace-nowrap">1 / 5</span>
+              <div class="w-28 h-1 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+                <div id="q-progress-bar" style="width:20%"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- question card -->
+          <div class="rounded-[2rem] border border-white/80 bg-white/45 backdrop-blur-md shadow-2xl dark:border-slate-700/50 dark:bg-slate-800/45 p-6 lg:p-8 flex flex-col gap-5">
+
+            <div class="flex items-start gap-4">
+              <div id="q-num-badge" class="flex-shrink-0 w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-blue-500 flex items-center justify-center text-white font-black text-sm shadow-md shadow-indigo-500/25">1</div>
+              <p id="q-text" class="text-lg lg:text-xl font-bold leading-snug text-slate-800 dark:text-slate-100 pt-1.5">Loading…</p>
+            </div>
+
+            <div id="q-options" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+
+            <div class="feedback-strip" id="feedback-strip">
+              <span id="feedback-icon" class="text-xl flex-shrink-0"></span>
+              <span id="feedback-text" class="leading-snug"></span>
+            </div>
+
+            <button id="next-btn" disabled class="w-full rounded-[1.1rem] bg-slate-900 dark:bg-white dark:text-slate-900 py-4 text-sm font-black text-white shadow-lg">
+              Next Question →
+            </button>
+
+          </div>
+        </section>
+
+        <section id="score-phase" class="phase hidden flex-col items-center gap-6 text-center py-8">
+
+          <div class="score-ring">
+            <span id="score-fraction" class="text-2xl font-black text-indigo-600 dark:text-indigo-400"></span>
+            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">correct</span>
+          </div>
+
+          <div>
+            <h2 id="score-title" class="text-3xl font-black mb-1"></h2>
+            <p id="score-subtitle" class="text-slate-400 dark:text-slate-500 font-semibold text-sm"></p>
+          </div>
+
+          <div id="score-pills" class="flex gap-2 flex-wrap justify-center"></div>
+
+          <div class="flex gap-3 flex-wrap justify-center mt-1">
+            <button
+              onclick="restartQuiz()"
+              class="inline-flex items-center gap-2 rounded-2xl bg-slate-100 dark:bg-slate-700/80 text-slate-700 dark:text-slate-200 px-6 py-3 text-xs font-black uppercase tracking-widest transition-opacity hover:opacity-80 active:scale-95"
+            >
+              🔄 Try Again
+            </button>
+          </div>
+
+        </section>
+
+      </div>
+    </main>
+
+    <script>
+      const questions = [
+        { q: "The amount of money you have in a bank is called...", options: ["Balance", "Bank Statement", "Bank Transfer"], correct: 0, explanation: "Your balance is the total amount of money in your account." },
+        { q: "When you move money from one bank to another, it is a...", options: ["Bank Statement", "Withdraw", "Transfer"], correct: 2, explanation: "A transfer moves money between accounts or banks." },
+        { q: "To take out money from your bank account is to...", options: ["Deposit", "Transfer", "Withdraw"], correct: 2, explanation: "Withdraw means to take money out of your account." },
+        { q: "A document that shows how much money you have is a...", options: ["Bank Transfer", "Bank Statement", "Overdraw"], correct: 1, explanation: "A bank statement lists all transactions and your balance." },
+        { q: "Money going in and out of a bank account is called a...", options: ["Deposit", "Withdraw", "Transaction"], correct: 2, explanation: "Transactions are any movements of money in your account." }
+      ];
+
+      let currentQ = 0, selected = null, revealed = false, results = [];
+
+      function showPhase(id) {
+        ["start-phase", "quiz-phase", "score-phase"].forEach(p => {
+          const el = document.getElementById(p);
+          el.classList.add("hidden");
+          el.style.display = "";
+        });
+        const target = document.getElementById(id);
+        target.classList.remove("hidden");
+        target.style.display = "flex";
+        gsap.fromTo(target, { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" });
+      }
+
+      function startQuiz() {
+        currentQ = 0; results = [];
+        showPhase("quiz-phase");
+        loadQuestion();
+      }
+
+      function loadQuestion() {
+        const data = questions[currentQ];
+        selected = null; revealed = false;
+
+        document.getElementById("q-num-badge").textContent = currentQ + 1;
+        document.getElementById("q-counter").textContent   = `${currentQ + 1} / ${questions.length}`;
+        document.getElementById("q-progress-bar").style.width = `${((currentQ + 1) / questions.length) * 100}%`;
+        document.getElementById("q-text").textContent = data.q;
+
+        const nextBtn = document.getElementById("next-btn");
+        nextBtn.disabled = true;
+        nextBtn.textContent = currentQ < questions.length - 1 ? "Next Question →" : "See Results 🏆";
+        hideFeedback();
+
+        const container = document.getElementById("q-options");
+        container.innerHTML = "";
+        data.options.forEach((opt, idx) => {
+          const btn = document.createElement("button");
+          btn.className = "opt-btn";
+          btn.innerHTML = `
+            <span class="opt-letter">${String.fromCharCode(65 + idx)}</span>
+            <span class="flex-1">${opt}</span>
+            <span class="opt-result"></span>
+          `;
+          btn.addEventListener("click", () => selectOption(idx));
+          container.appendChild(btn);
+        });
+
+        gsap.fromTo("#q-text",   { opacity: 0, y: -8 }, { opacity: 1, y: 0, duration: 0.3, ease: "power3.out" });
+        gsap.fromTo(".opt-btn",  { opacity: 0, x: -10 }, { opacity: 1, x: 0, duration: 0.3, stagger: 0.06, ease: "power2.out" });
+      }
+
+      function selectOption(idx) {
+        if (revealed) return;
+        selected = idx;
+        document.querySelectorAll(".opt-btn").forEach((b, i) => {
+          b.classList.toggle("selected", i === idx);
+          if (i === idx) b.querySelector(".opt-letter").style.cssText = "background:#6366f1;color:white;";
+          else b.querySelector(".opt-letter").style.cssText = "";
+        });
+        document.getElementById("next-btn").disabled = false;
+      }
+
+      document.getElementById("next-btn").addEventListener("click", () => {
+        if (selected === null) return;
+
+        if (!revealed) {
+          revealed = true;
+          const correct = questions[currentQ].correct;
+          const isRight = selected === correct;
+          results.push(isRight);
+
+          document.querySelectorAll(".opt-btn").forEach((btn, i) => {
+            btn.disabled = true;
+            btn.querySelector(".opt-letter").style.cssText = "";
+            const icon = btn.querySelector(".opt-result");
+            if (i === correct) { btn.classList.add("correct"); icon.textContent = "✓"; }
+            else if (i === selected && !isRight) { btn.classList.add("wrong"); icon.textContent = "✗"; }
+            else btn.classList.add("dimmed");
+          });
+
+          showFeedback(isRight, questions[currentQ].explanation);
+          document.getElementById("next-btn").disabled = false;
+          document.getElementById("next-btn").textContent = currentQ < questions.length - 1 ? "Next Question →" : "See Results 🏆";
+
+          if (!isRight) gsap.fromTo(".opt-btn.wrong", { x: 0 }, { x: [-5,5,-4,4,0], duration: 0.35, ease: "power2.inOut" });
+
+        } else {
+          currentQ < questions.length - 1 ? (currentQ++, loadQuestion()) : showScore();
+        }
+      });
+
+      function showFeedback(isRight, explanation) {
+        const strip = document.getElementById("feedback-strip");
+        strip.classList.remove("good","bad","show");
+        void strip.offsetWidth;
+        strip.classList.add(isRight ? "good" : "bad", "show");
+        document.getElementById("feedback-icon").textContent = isRight ? "🎉" : "💡";
+        document.getElementById("feedback-text").textContent = isRight ? "Correct! Well done." : `Not quite. ${explanation}`;
+      }
+
+      function hideFeedback() {
+        document.getElementById("feedback-strip").classList.remove("show","good","bad");
+      }
+
+      function showScore() {
+        const correct = results.filter(Boolean).length;
+        const pct = correct / questions.length;
+        document.getElementById("score-fraction").textContent = `${correct}/${questions.length}`;
+
+        let emoji, title, subtitle;
+        if (pct === 1)     { emoji = "🏆"; title = "Perfect Score!";     subtitle = "Outstanding! You know every term."; }
+        else if (pct >= .6){ emoji = "👍"; title = "Good Job!";           subtitle = "Nice work — review the ones you missed."; }
+        else               { emoji = "💪"; title = "Keep Practicing!";    subtitle = "Study the vocabulary and try again."; }
+
+        document.getElementById("score-title").textContent    = `${emoji} ${title}`;
+        document.getElementById("score-subtitle").textContent = subtitle;
+
+        const pillsEl = document.getElementById("score-pills");
+        pillsEl.innerHTML = "";
+        results.forEach((r, i) => {
+          const pill = document.createElement("div");
+          pill.className = `flex items-center justify-center w-9 h-9 rounded-xl text-sm font-black text-white shadow-md ${r ? "bg-emerald-500" : "bg-rose-500"}`;
+          pill.textContent = r ? "✓" : "✗";
+          pill.title = `Q${i+1}: ${r ? "Correct" : "Wrong"}`;
+          pillsEl.appendChild(pill);
+        });
+
+        showPhase("score-phase");
+        window.parent.postMessage({ type: "SLIDE_COMPLETE" }, "*");
+      }
+
+      function restartQuiz() { startQuiz(); }
+
+      // entrance
+      document.addEventListener("DOMContentLoaded", () => {
+        gsap.to("#start-phase", { opacity: 1, duration: 0.6, ease: "power3.out", delay: 0.1 });
+      });
+    </script>
+  </body>
+</html>

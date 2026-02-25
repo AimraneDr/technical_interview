@@ -1,0 +1,638 @@
+<!doctype html>
+<html lang="en" class="h-full">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Boston English Center - Video & Quiz</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+
+    <script>
+      tailwind.config = {
+        darkMode: "class",
+        theme: { extend: { fontFamily: { sans: ["Plus Jakarta Sans", "ui-sans-serif", "system-ui"] } } },
+      };
+      function applyInitialTheme() {
+        const saved = localStorage.getItem("editor-theme-preference");
+        const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.classList.toggle("dark", saved ? saved === "dark" : prefersDark);
+      }
+      applyInitialTheme();
+      window.addEventListener("message", (e) => {
+        if (e.data?.type === "SET_THEME") {
+          document.documentElement.classList.toggle("dark", e.data.theme === "dark");
+          localStorage.setItem("editor-theme-preference", e.data.theme);
+        }
+      });
+    </script>
+
+    <style>
+      /* ── Phase transitions ── */
+      .phase { transition: opacity 0.35s ease; }
+      .phase.hidden { display: none; }
+
+
+
+      /* ── Script panel ── */
+      .script-panel {
+        max-height: 0;
+        overflow: hidden;
+        transition: max-height 0.45s cubic-bezier(0.4,0,0.2,1), opacity 0.3s ease;
+        opacity: 0;
+      }
+      .script-panel.open {
+        max-height: 340px;
+        opacity: 1;
+      }
+
+      /* ── Control buttons ── */
+      .ctrl-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        border-radius: 1rem;
+        padding: 10px 20px;
+        font-size: 13px;
+        font-weight: 800;
+        transition: all 0.18s ease;
+        cursor: pointer;
+        border: 1.5px solid transparent;
+      }
+      .ctrl-btn:hover { transform: translateY(-2px); }
+      .ctrl-btn:active { transform: scale(0.96); }
+
+      /* ── Quiz option buttons ── */
+      .opt-btn {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        width: 100%;
+        text-align: left;
+        border-radius: 1.1rem;
+        padding: 14px 16px;
+        font-weight: 700;
+        font-size: 0.92rem;
+        border: 2px solid rgba(255,255,255,0.7);
+        background: rgba(255,255,255,0.5);
+        backdrop-filter: blur(8px);
+        transition: all 0.2s ease;
+        cursor: pointer;
+        overflow: hidden;
+      }
+      .dark .opt-btn {
+        border-color: rgba(51,65,85,0.7);
+        background: rgba(15,23,42,0.45);
+        color: #e2e8f0;
+      }
+      .opt-btn:hover:not(:disabled) {
+        border-color: rgba(99,102,241,0.5);
+        background: rgba(255,255,255,0.75);
+        transform: translateX(4px);
+        box-shadow: 0 6px 20px rgba(79,70,229,0.1);
+      }
+      .dark .opt-btn:hover:not(:disabled) {
+        background: rgba(30,40,60,0.7);
+      }
+
+      /* Letter badge */
+      .opt-letter {
+        width: 30px; height: 30px;
+        border-radius: 8px;
+        display: flex; align-items: center; justify-content: center;
+        font-size: 11px; font-weight: 900;
+        flex-shrink: 0;
+        background: rgba(99,102,241,0.1);
+        color: #6366f1;
+        transition: all 0.2s ease;
+      }
+      .dark .opt-letter {
+        background: rgba(99,102,241,0.2);
+        color: #a5b4fc;
+      }
+
+      /* Selected */
+      .opt-btn.selected {
+        border-color: #6366f1;
+        background: rgba(99,102,241,0.08);
+      }
+      .opt-btn.selected .opt-letter {
+        background: #6366f1;
+        color: white;
+      }
+
+      /* Correct */
+      .opt-btn.correct {
+        border-color: #10b981 !important;
+        background: rgba(16,185,129,0.08) !important;
+        pointer-events: none;
+      }
+      .opt-btn.correct .opt-letter {
+        background: #10b981 !important;
+        color: white !important;
+      }
+
+      /* Wrong */
+      .opt-btn.wrong {
+        border-color: #f43f5e !important;
+        background: rgba(244,63,94,0.07) !important;
+        pointer-events: none;
+        opacity: 0.8;
+      }
+      .opt-btn.wrong .opt-letter {
+        background: #f43f5e !important;
+        color: white !important;
+      }
+
+      /* Unselected after reveal */
+      .opt-btn.dimmed {
+        opacity: 0.45;
+        pointer-events: none;
+      }
+
+      /* Result icon */
+      .opt-result {
+        margin-left: auto;
+        flex-shrink: 0;
+        font-size: 16px;
+        opacity: 0;
+        transition: opacity 0.2s ease 0.1s;
+      }
+      .opt-btn.correct .opt-result,
+      .opt-btn.wrong .opt-result { opacity: 1; }
+
+      /* ── Feedback strip ── */
+      .feedback-strip {
+        border-radius: 1rem;
+        padding: 12px 16px;
+        font-size: 13px;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        max-height: 0;
+        overflow: hidden;
+        opacity: 0;
+        transition: max-height 0.3s ease, opacity 0.25s ease, margin 0.3s ease;
+      }
+      .feedback-strip.show {
+        max-height: 60px;
+        opacity: 1;
+        margin-top: 12px;
+      }
+      .feedback-strip.good {
+        background: rgba(16,185,129,0.1);
+        border: 1.5px solid rgba(16,185,129,0.35);
+        color: #059669;
+      }
+      .dark .feedback-strip.good { color: #34d399; }
+      .feedback-strip.bad {
+        background: rgba(244,63,94,0.08);
+        border: 1.5px solid rgba(244,63,94,0.3);
+        color: #e11d48;
+      }
+      .dark .feedback-strip.bad { color: #fb7185; }
+
+      /* ── Progress bar ── */
+      #q-progress-bar {
+        height: 4px;
+        border-radius: 2px;
+        background: linear-gradient(to right, #6366f1, #3b82f6);
+        transition: width 0.5s cubic-bezier(0.4,0,0.2,1);
+      }
+
+      /* ── Next button ── */
+      #next-btn {
+        transition: all 0.2s ease;
+      }
+      #next-btn:disabled {
+        opacity: 0.35;
+        cursor: not-allowed;
+        transform: none !important;
+      }
+      #next-btn:not(:disabled):hover { transform: translateY(-2px); }
+      #next-btn:not(:disabled):active { transform: scale(0.97); }
+
+      /* ── Score card ── */
+      .score-ring {
+        width: 100px; height: 100px;
+        border-radius: 50%;
+        border: 6px solid #6366f1;
+        display: flex; align-items: center; justify-content: center;
+        flex-direction: column;
+        box-shadow: 0 0 0 12px rgba(99,102,241,0.1);
+        position: relative;
+      }
+
+      /* ── Entrance ── */
+      #video-phase { opacity: 0; }
+    </style>
+  </head>
+
+  <body class="h-full overflow-x-hidden bg-slate-50 text-slate-900 dark:bg-slate-900 dark:text-slate-50">
+
+    <!-- Background -->
+    <div class="pointer-events-none fixed inset-0 z-0">
+      <div class="absolute -top-28 -left-28 h-80 w-80 rounded-full bg-indigo-500/15 blur-3xl dark:bg-indigo-500/25"></div>
+      <div class="absolute -bottom-36 -right-28 h-96 w-96 rounded-full bg-blue-500/10 blur-3xl dark:bg-blue-500/20"></div>
+      <div class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-96 w-96 rounded-full bg-violet-400/5 blur-3xl dark:bg-violet-500/8"></div>
+    </div>
+
+    <main class="relative z-10 min-h-[100dvh] flex flex-col items-center justify-center px-5 py-8 lg:px-12">
+      <div class="w-full max-w-[1000px] flex flex-col gap-6">
+
+        <section id="video-phase" class="phase flex flex-col gap-0">
+
+          <!-- Single unified card: video left, content right -->
+          <div class="rounded-[2.5rem] border border-white/80 bg-white/45 backdrop-blur-md shadow-2xl dark:border-slate-700/50 dark:bg-slate-800/45 overflow-hidden">
+            <div class="flex flex-col lg:flex-row">
+
+              <!-- LEFT: video — dark background, portrait ratio -->
+              <div class="lg:w-[260px] xl:w-[300px] flex-shrink-0 bg-black flex items-center justify-center" style="min-height:260px;">
+                <video
+                  id="yt-player"
+                  class="w-full object-contain"
+                  style="max-height:62vh;"
+                  controls
+                  preload="metadata"
+                >
+                  <source src="../resources/slide-4/slide-video-practice.mp4" type="video/mp4" />
+                  <source src="../resources/slide-4/slide-video-practice.webm" type="video/webm" />
+                  <source src="../resources/slide-4/slide-video-practice.mov" type="video/quicktime" />
+                  <source src="../resources/slide-4/slide-video-practice" type="video/mp4" />
+                </video>
+              </div>
+
+              <!-- RIGHT: all text content -->
+              <div class="flex flex-col flex-1 p-7 gap-5 min-w-0">
+
+                <!-- Title -->
+                <div>
+                  <div class="inline-flex items-center gap-2 rounded-full bg-indigo-50 border border-indigo-100 dark:bg-indigo-500/15 dark:border-indigo-500/25 px-4 py-1.5 mb-3">
+                    <span class="h-1.5 w-1.5 rounded-full bg-indigo-500 animate-pulse"></span>
+                    <span class="text-[10.5px] font-extrabold uppercase tracking-widest text-indigo-600 dark:text-indigo-300">Video Study</span>
+                  </div>
+                  <h1 class="text-3xl font-black tracking-tight lg:text-4xl leading-tight">
+                    Watch &amp; <span class="bg-gradient-to-br from-indigo-600 to-blue-500 bg-clip-text text-transparent">Prepare</span>
+                  </h1>
+                  <p class="text-sm font-semibold text-slate-400 dark:text-slate-500 mt-1.5">Watch the dialogue, then take the quiz.</p>
+                </div>
+
+                <!-- Divider -->
+                <div class="h-px bg-slate-100 dark:bg-slate-700/60"></div>
+
+                <!-- Script (collapsible) — grows to fill available space -->
+                <div class="flex-1 min-h-0">
+                  <div class="script-panel rounded-[1.2rem] border border-slate-100/80 bg-white/60 dark:border-slate-700/50 dark:bg-slate-800/60" id="script-panel">
+                    <div class="p-4 overflow-y-auto" style="max-height:220px;">
+                      <p class="text-[10px] font-extrabold uppercase tracking-widest text-indigo-500 dark:text-indigo-400 mb-3">📖 Dialogue Script</p>
+                      <div class="space-y-2.5 text-sm font-medium leading-relaxed dark:text-slate-300">
+                        <p><span class="inline-block px-2 py-0.5 rounded-md bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 text-[11px] font-black mr-2">Teller</span>Hello. How can I help you today?</p>
+                        <p><span class="inline-block px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-[11px] font-black mr-2">Customer</span>Hi. I need to pay my electric bill.</p>
+                        <p><span class="inline-block px-2 py-0.5 rounded-md bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 text-[11px] font-black mr-2">Teller</span>Sure. Do you have your bill with you?</p>
+                        <p><span class="inline-block px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-[11px] font-black mr-2">Customer</span>Yes. Here it is.</p>
+                        <p><span class="inline-block px-2 py-0.5 rounded-md bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 text-[11px] font-black mr-2">Teller</span>Thank you. Your total is $45.60. Will you pay by cash or card?</p>
+                        <p><span class="inline-block px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-[11px] font-black mr-2">Customer</span>I'll pay by card, please.</p>
+                        <p><span class="inline-block px-2 py-0.5 rounded-md bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 text-[11px] font-black mr-2">Teller</span>OK. Please insert your card. … All done! Here is your receipt.</p>
+                        <p><span class="inline-block px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-[11px] font-black mr-2">Customer</span>Great, thank you!</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Controls — always at bottom -->
+                <div class="flex flex-wrap items-center gap-3 pt-1 mt-auto">
+                  <button onclick="replayVideo()" class="ctrl-btn bg-slate-100 dark:bg-slate-700/80 text-slate-700 dark:text-slate-200">
+                    🔄 Replay
+                  </button>
+                  <button id="script-btn" onclick="toggleScript()" class="ctrl-btn bg-slate-100 dark:bg-slate-700/80 text-slate-700 dark:text-slate-200">
+                    📖 Read Script
+                  </button>
+                  <button onclick="startQuiz()" class="ctrl-btn bg-slate-900 text-white shadow-lg dark:bg-white dark:text-slate-900 ml-auto">
+                    Take Quiz ⚡
+                  </button>
+                </div>
+
+              </div>
+            </div>
+          </div>
+
+        </section>
+
+        <section id="quiz-phase" class="phase hidden flex-col gap-5">
+
+          <!-- Quiz header -->
+          <div class="flex items-end justify-between gap-4 flex-wrap">
+            <div>
+              <div class="inline-flex items-center gap-2 rounded-full bg-indigo-50 border border-indigo-100 dark:bg-indigo-500/15 dark:border-indigo-500/25 px-4 py-1.5 mb-2">
+                <span class="h-1.5 w-1.5 rounded-full bg-indigo-500 animate-pulse"></span>
+                <span class="text-[10.5px] font-extrabold uppercase tracking-widest text-indigo-600 dark:text-indigo-300">Comprehension Quiz</span>
+              </div>
+              <h2 class="text-3xl font-black tracking-tight lg:text-4xl">
+                Test Your <span class="bg-gradient-to-br from-indigo-600 to-blue-500 bg-clip-text text-transparent">Knowledge</span>
+              </h2>
+            </div>
+            <!-- Progress -->
+            <div class="flex items-center gap-3 bg-white/50 dark:bg-slate-800/50 backdrop-blur-sm border border-white/60 dark:border-slate-700/50 rounded-2xl px-4 py-2.5 shadow-sm">
+              <span id="q-counter" class="text-xs font-black text-indigo-500 dark:text-indigo-400 whitespace-nowrap">1 / 5</span>
+              <div class="w-28 h-1 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+                <div id="q-progress-bar" style="width:20%"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Question card -->
+          <div class="rounded-[2rem] border border-white/80 bg-white/45 backdrop-blur-md shadow-2xl dark:border-slate-700/50 dark:bg-slate-800/45 p-6 lg:p-8 flex flex-col gap-5">
+
+            <!-- Q number + text -->
+            <div class="flex items-start gap-4">
+              <div class="flex-shrink-0 w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-blue-500 flex items-center justify-center text-white font-black text-sm shadow-md shadow-indigo-500/30" id="q-num-badge">1</div>
+              <p class="text-lg lg:text-xl font-bold leading-snug text-slate-800 dark:text-slate-100 pt-1.5" id="q-text">Loading…</p>
+            </div>
+
+            <!-- Options -->
+            <div id="q-options" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+
+            <!-- Feedback strip -->
+            <div class="feedback-strip" id="feedback-strip">
+              <span id="feedback-icon" class="text-xl flex-shrink-0"></span>
+              <span id="feedback-text" class="leading-snug"></span>
+            </div>
+
+            <!-- Next button -->
+            <button id="next-btn" disabled class="mt-1 w-full rounded-[1.1rem] bg-slate-900 py-4 text-base font-black text-white shadow-lg dark:bg-white dark:text-slate-900">
+              Next Question →
+            </button>
+
+          </div>
+        </section>
+
+        <section id="score-phase" class="phase hidden flex-col items-center gap-6 text-center py-8">
+          <div class="score-ring">
+            <span id="score-fraction" class="text-2xl font-black text-indigo-600 dark:text-indigo-400"></span>
+            <span class="text-xs font-bold text-slate-400">correct</span>
+          </div>
+          <div>
+            <h2 id="score-title" class="text-3xl font-black mb-1"></h2>
+            <p id="score-subtitle" class="text-slate-500 dark:text-slate-400 font-semibold text-sm"></p>
+          </div>
+          <!-- Per-question result pills -->
+          <div id="score-pills" class="flex gap-2 flex-wrap justify-center"></div>
+
+          <div class="flex gap-3 flex-wrap justify-center mt-2">
+            <button onclick="restartQuiz()" class="ctrl-btn bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200">
+              🔄 Try Again
+            </button>
+            <button onclick="goToVideo()" class="ctrl-btn bg-white/60 dark:bg-slate-800/60 border border-white/70 dark:border-slate-700 text-slate-700 dark:text-slate-200">
+              🎬 Rewatch Video
+            </button>
+          </div>
+        </section>
+
+      </div>
+    </main>
+
+    <script>
+      const quizData = [
+        {
+          q: "Why does the customer go to the bank?",
+          a: ["To open a new account", "To pay the electric bill", "To buy a new card", "To get a loan"],
+          correct: 1,
+          explanation: "The customer says: \"I need to pay my electric bill.\""
+        },
+        {
+          q: "What does the teller ask the customer to show?",
+          a: ["A passport", "A bank card", "The bill", "A phone"],
+          correct: 2,
+          explanation: "The teller asks: \"Do you have your bill with you?\""
+        },
+        {
+          q: "How much is the total amount to pay?",
+          a: ["$54.60", "$45.60", "$15.00", "$5.60"],
+          correct: 1,
+          explanation: "The teller says: \"Your total is $45.60.\""
+        },
+        {
+          q: "How does the customer choose to pay?",
+          a: ["By cash", "By cheque", "Online transfer", "By card"],
+          correct: 3,
+          explanation: "The customer says: \"I'll pay by card, please.\""
+        },
+        {
+          q: "What does the teller give to the customer at the end?",
+          a: ["A new bill", "A receipt", "A credit card", "A bank statement"],
+          correct: 1,
+          explanation: "The teller says: \"Here is your receipt.\""
+        }
+      ];
+
+      let currentQ = 0;
+      let selected = null;
+      let revealed = false;
+      let results = []; // true/false per question
+
+      // ── Phase helpers ──
+      function showPhase(id) {
+        ["video-phase", "quiz-phase", "score-phase"].forEach(p => {
+          const el = document.getElementById(p);
+          el.classList.add("hidden");
+          el.style.display = "";
+        });
+        const target = document.getElementById(id);
+        target.classList.remove("hidden");
+        target.style.display = "flex";
+        if (window.gsap) {
+          gsap.fromTo(target, { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" });
+        } else {
+          target.style.opacity = 1;
+        }
+      }
+
+      // ── Video phase ──
+      function replayVideo() {
+        const v = document.getElementById("yt-player");
+        v.currentTime = 0;
+        v.play();
+      }
+
+      let scriptOpen = false;
+      function toggleScript() {
+        const panel = document.getElementById("script-panel");
+        const btn   = document.getElementById("script-btn");
+        scriptOpen = !scriptOpen;
+        panel.classList.toggle("open", scriptOpen);
+        btn.textContent = scriptOpen ? "🙈 Hide Script" : "📖 Read Script";
+      }
+
+      // ── Quiz phase ──
+      function startQuiz() {
+        currentQ = 0;
+        results = [];
+        showPhase("quiz-phase");
+        loadQuestion();
+      }
+
+      function loadQuestion() {
+        const data = quizData[currentQ];
+        selected = null;
+        revealed = false;
+
+        // Update header
+        document.getElementById("q-num-badge").textContent = currentQ + 1;
+        document.getElementById("q-counter").textContent   = `${currentQ + 1} / ${quizData.length}`;
+        document.getElementById("q-progress-bar").style.width = `${((currentQ + 1) / quizData.length) * 100}%`;
+        document.getElementById("q-text").textContent = data.q;
+
+        // Reset next button & feedback
+        const nextBtn = document.getElementById("next-btn");
+        nextBtn.disabled = true;
+        nextBtn.textContent = currentQ < quizData.length - 1 ? "Next Question →" : "See Results 🏆";
+        hideFeedback();
+
+        // Build options
+        const container = document.getElementById("q-options");
+        container.innerHTML = "";
+        data.a.forEach((opt, idx) => {
+          const btn = document.createElement("button");
+          btn.className = "opt-btn";
+          btn.innerHTML = `
+            <span class="opt-letter">${String.fromCharCode(65 + idx)}</span>
+            <span class="flex-1">${opt}</span>
+            <span class="opt-result"></span>
+          `;
+          btn.addEventListener("click", () => selectOption(idx));
+          container.appendChild(btn);
+        });
+
+        // Animate question in
+        if (window.gsap) {
+          gsap.fromTo("#q-text", { opacity: 0, y: -8 }, { opacity: 1, y: 0, duration: 0.35, ease: "power3.out" });
+          gsap.fromTo(".opt-btn", { opacity: 0, x: -10 }, { opacity: 1, x: 0, duration: 0.35, stagger: 0.07, ease: "power2.out" });
+        }
+      }
+
+      function selectOption(idx) {
+        if (revealed) return;
+        selected = idx;
+        // Highlight selected
+        document.querySelectorAll(".opt-btn").forEach((b, i) => {
+          b.classList.toggle("selected", i === idx);
+        });
+        document.getElementById("next-btn").disabled = false;
+      }
+
+      // Reveal answers when Next is clicked
+      document.getElementById("next-btn").addEventListener("click", () => {
+        if (selected === null) return;
+
+        if (!revealed) {
+          // ── Reveal mode ──
+          revealed = true;
+          const correct = quizData[currentQ].correct;
+          const isRight = selected === correct;
+          results.push(isRight);
+
+          document.querySelectorAll(".opt-btn").forEach((btn, i) => {
+            btn.disabled = true;
+            const resultIcon = btn.querySelector(".opt-result");
+            if (i === correct) {
+              btn.classList.add("correct");
+              resultIcon.textContent = "✓";
+            } else if (i === selected && !isRight) {
+              btn.classList.add("wrong");
+              resultIcon.textContent = "✗";
+            } else {
+              btn.classList.add("dimmed");
+            }
+          });
+
+          // Show feedback
+          showFeedback(isRight, quizData[currentQ].explanation);
+
+          // Update next button
+          const nextBtn = document.getElementById("next-btn");
+          nextBtn.disabled = false;
+          nextBtn.textContent = currentQ < quizData.length - 1 ? "Next Question →" : "See Results 🏆";
+
+          // Shake card on wrong
+          if (!isRight && window.gsap) {
+            gsap.fromTo(".opt-btn.wrong", { x: 0 }, { x: [-6, 6, -4, 4, 0], duration: 0.4, ease: "power2.inOut" });
+          }
+
+        } else {
+          // ── Advance ──
+          if (currentQ < quizData.length - 1) {
+            currentQ++;
+            loadQuestion();
+          } else {
+            showScore();
+          }
+        }
+      });
+
+      function showFeedback(isRight, explanation) {
+        const strip = document.getElementById("feedback-strip");
+        const icon  = document.getElementById("feedback-icon");
+        const text  = document.getElementById("feedback-text");
+
+        strip.classList.remove("good", "bad", "show");
+        void strip.offsetWidth; // reflow
+        strip.classList.add(isRight ? "good" : "bad", "show");
+        icon.textContent  = isRight ? "🎉" : "💡";
+        text.textContent  = isRight ? "Correct! Well done." : `Not quite. ${explanation}`;
+      }
+
+      function hideFeedback() {
+        const strip = document.getElementById("feedback-strip");
+        strip.classList.remove("show", "good", "bad");
+      }
+
+      // ── Score phase ──
+      function showScore() {
+        const correct = results.filter(Boolean).length;
+        const total   = quizData.length;
+        const pct     = correct / total;
+
+        document.getElementById("score-fraction").textContent = `${correct}/${total}`;
+
+        let emoji, title, subtitle;
+        if (pct === 1)      { emoji = "🏆"; title = "Perfect Score!"; subtitle = "Outstanding! You understood every detail."; }
+        else if (pct >= .6) { emoji = "👍"; title = "Good Job!"; subtitle = "Nice work — review the ones you missed."; }
+        else                { emoji = "💪"; title = "Keep Practicing!"; subtitle = "Watch the video again and try once more."; }
+
+        document.getElementById("score-title").textContent    = `${emoji} ${title}`;
+        document.getElementById("score-subtitle").textContent = subtitle;
+
+        // Per-question pills
+        const pillsEl = document.getElementById("score-pills");
+        pillsEl.innerHTML = "";
+        results.forEach((r, i) => {
+          const pill = document.createElement("div");
+          pill.className = `flex items-center justify-center w-9 h-9 rounded-xl text-sm font-black text-white shadow-md ${r ? "bg-emerald-500" : "bg-rose-500"}`;
+          pill.textContent = r ? "✓" : "✗";
+          pill.title = `Q${i + 1}: ${r ? "Correct" : "Wrong"}`;
+          pillsEl.appendChild(pill);
+        });
+
+        showPhase("score-phase");
+        window.parent.postMessage({ type: "SLIDE_COMPLETE" }, "*");
+      }
+
+      function restartQuiz() { startQuiz(); }
+      function goToVideo()   { showPhase("video-phase"); }
+
+      // ── Entrance animation ──
+      document.addEventListener("DOMContentLoaded", () => {
+        if (window.gsap) {
+          gsap.to("#video-phase", { opacity: 1, y: 0, duration: 0.6, ease: "power3.out", delay: 0.1 });
+        } else {
+          document.getElementById("video-phase").style.opacity = 1;
+        }
+      });
+    </script>
+  </body>
+</html>

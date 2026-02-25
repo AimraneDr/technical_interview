@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="en" class="h-full">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Boston English Center – Fill in the Blanks</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800;900&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+
+    <script>
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ["Plus Jakarta Sans", "ui-sans-serif", "system-ui"],
+            },
+          },
+        },
+      };
+      function applyInitialTheme() {
+        const saved = localStorage.getItem("editor-theme-preference");
+        const prefersDark = window.matchMedia(
+          "(prefers-color-scheme: dark)",
+        ).matches;
+        document.documentElement.classList.toggle(
+          "dark",
+          saved ? saved === "dark" : prefersDark,
+        );
+      }
+      applyInitialTheme();
+      window.addEventListener("message", (e) => {
+        if (e.data?.type === "SET_THEME") {
+          document.documentElement.classList.toggle(
+            "dark",
+            e.data.theme === "dark",
+          );
+          localStorage.setItem("editor-theme-preference", e.data.theme);
+        }
+      });
+    </script>
+
+    <style>
+      ::-webkit-scrollbar {
+        width: 4px;
+      }
+      ::-webkit-scrollbar-track {
+        background: transparent;
+      }
+      ::-webkit-scrollbar-thumb {
+        background: rgba(99, 102, 241, 0.25);
+        border-radius: 99px;
+      }
+
+      /* ── word tag ── */
+      .word-tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 14px;
+        border-radius: 99px;
+        font-size: 0.8rem;
+        font-weight: 800;
+        border: 1.5px solid rgba(99, 102, 241, 0.3);
+        background: rgba(99, 102, 241, 0.06);
+        color: #4f46e5;
+        cursor: grab;
+        user-select: none;
+        transition:
+          box-shadow 0.15s ease,
+          border-color 0.15s ease,
+          opacity 0.2s ease;
+        white-space: nowrap;
+      }
+      .dark .word-tag {
+        border-color: rgba(99, 102, 241, 0.35);
+        background: rgba(99, 102, 241, 0.12);
+        color: #a5b4fc;
+      }
+      .word-tag:hover {
+        box-shadow: 0 3px 12px rgba(99, 102, 241, 0.18);
+        border-color: rgba(99, 102, 241, 0.55);
+      }
+      .word-tag:active {
+        cursor: grabbing;
+        opacity: 0.6;
+      }
+      .word-tag.used {
+        opacity: 0;
+        pointer-events: none;
+        visibility: hidden;
+        position: absolute;
+      }
+
+      /* ── drop zone ── */
+      .drop-zone {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 110px;
+        height: 2rem;
+        border-radius: 99px;
+        border: 1.5px dashed rgba(99, 102, 241, 0.45);
+        background: rgba(99, 102, 241, 0.04);
+        padding: 0 12px;
+        margin: 0 3px;
+        vertical-align: middle;
+        font-size: 0.82rem;
+        font-weight: 800;
+        color: transparent;
+        transition:
+          border-color 0.2s ease,
+          background 0.2s ease,
+          color 0.2s ease,
+          transform 0.15s ease;
+        cursor: default;
+        position: relative;
+      }
+      .dark .drop-zone {
+        border-color: rgba(99, 102, 241, 0.4);
+        background: rgba(99, 102, 241, 0.06);
+      }
+      .drop-zone::after {
+        content: attr(data-num);
+        position: absolute;
+        font-size: 9px;
+        font-weight: 900;
+        color: rgba(99, 102, 241, 0.4);
+        top: -8px;
+        right: 4px;
+      }
+      .drop-zone.dragover {
+        border-color: #6366f1;
+        background: rgba(99, 102, 241, 0.1);
+        transform: scale(1.04);
+      }
+      .drop-zone.filled {
+        border-style: solid;
+        border-color: rgba(99, 102, 241, 0.35);
+        background: rgba(99, 102, 241, 0.08);
+        color: #4f46e5;
+        cursor: pointer;
+      }
+      .dark .drop-zone.filled {
+        border-color: rgba(99, 102, 241, 0.4);
+        background: rgba(99, 102, 241, 0.14);
+        color: #a5b4fc;
+      }
+      .drop-zone.correct {
+        border-color: #10b981 !important;
+        background: rgba(16, 185, 129, 0.1) !important;
+        color: #059669 !important;
+        pointer-events: none;
+      }
+      .dark .drop-zone.correct {
+        color: #34d399 !important;
+      }
+      .drop-zone.wrong {
+        border-color: #f43f5e !important;
+        background: rgba(244, 63, 94, 0.08) !important;
+        color: #e11d48 !important;
+      }
+      .dark .drop-zone.wrong {
+        color: #fb7185 !important;
+      }
+
+      /* ── story text ── */
+      .story-text {
+        font-size: 1rem;
+        line-height: 2.8;
+        color: #334155;
+      }
+      .dark .story-text {
+        color: #cbd5e1;
+      }
+
+      /* ── entrance ── */
+      .enter-item {
+        opacity: 0;
+        transform: translateY(16px);
+      }
+    </style>
+  </head>
+
+  <body
+    class="h-full overflow-x-hidden bg-slate-50 text-slate-900 dark:bg-slate-900 dark:text-slate-50"
+  >
+    <!-- Background blobs -->
+    <div class="pointer-events-none fixed inset-0 z-0">
+      <div
+        class="absolute -top-28 -left-28 h-80 w-80 rounded-full bg-indigo-500/15 blur-3xl dark:bg-indigo-500/25"
+      ></div>
+      <div
+        class="absolute -bottom-36 -right-28 h-96 w-96 rounded-full bg-blue-500/10 blur-3xl dark:bg-blue-500/20"
+      ></div>
+      <div
+        class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-80 w-80 rounded-full bg-violet-400/5 blur-3xl dark:bg-violet-500/8"
+      ></div>
+    </div>
+
+    <main class="relative z-10 min-h-[100dvh] flex flex-col px-5 py-8 lg:px-12">
+      <div class="w-full max-w-[860px] mx-auto flex flex-col gap-6 h-full">
+        <!-- Header -->
+        <div
+          class="enter-item flex items-end justify-between gap-4 flex-wrap shrink-0"
+        >
+          <div>
+            <h1
+              class="text-3xl font-black tracking-tight lg:text-4xl leading-none"
+            >
+              Banking
+              <span
+                class="bg-gradient-to-br from-indigo-600 to-blue-500 bg-clip-text text-transparent"
+                >Story</span
+              >
+            </h1>
+            <p
+              class="text-sm font-semibold text-slate-400 dark:text-slate-500 mt-2"
+            >
+              Drag the tags into the correct blanks.
+            </p>
+          </div>
+        </div>
+
+        <!-- Story card -->
+        <div
+          class="enter-item rounded-[2rem] border border-white/80 bg-white/45 backdrop-blur-md shadow-2xl dark:border-slate-700/50 dark:bg-slate-800/45 p-7 lg:p-8 flex-1 min-h-0 overflow-y-auto"
+        >
+          <p class="story-text" id="story">
+            The customer went to the bank to open a new
+            <span class="drop-zone" data-answer="account" data-num="1"></span>
+            . The worker asked for his
+            <span class="drop-zone" data-answer="ID card" data-num="2"></span>
+            to check who he was. He filled out a
+            <span class="drop-zone" data-answer="form" data-num="3"></span>
+            and gave a
+            <span class="drop-zone" data-answer="signature" data-num="4"></span>
+            . Then the worker asked how much he wanted to
+            <span class="drop-zone" data-answer="deposit" data-num="5"></span>
+            . He gave $500 in
+            <span class="drop-zone" data-answer="cash" data-num="6"></span>
+            . The worker put everything into the
+            <span
+              class="drop-zone"
+              data-answer="computer system"
+              data-num="7"
+            ></span>
+            . He said the account would be
+            <span class="drop-zone" data-answer="active" data-num="8"></span>
+            soon. He also said the customer would get an
+            <span class="drop-zone" data-answer="email" data-num="9"></span>
+            soon.
+          </p>
+        </div>
+
+        <!-- Word bank -->
+        <div
+          class="enter-item shrink-0 rounded-[1.6rem] border border-white/80 bg-white/45 backdrop-blur-md shadow-lg dark:border-slate-700/50 dark:bg-slate-800/45 px-6 py-5"
+        >
+          <p
+            class="text-[10px] font-extrabold uppercase tracking-widest text-slate-400 dark:text-slate-500 mb-4"
+          >
+            Word Bank
+          </p>
+          <div id="word-bank" class="flex flex-wrap gap-2.5"></div>
+        </div>
+
+        <!-- Validate button -->
+        <div class="enter-item shrink-0 flex gap-3 justify-end">
+          <button
+            id="reset-btn"
+            onclick="resetAll()"
+            class="inline-flex items-center gap-2 rounded-2xl bg-slate-100 dark:bg-slate-700/80 text-slate-600 dark:text-slate-300 px-6 py-3 text-xs font-black uppercase tracking-widest transition-opacity hover:opacity-80 active:scale-95"
+          >
+            🔄 Reset
+          </button>
+          <button
+            id="validate-btn"
+            onclick="validateQuiz()"
+            class="inline-flex items-center gap-2 rounded-2xl bg-slate-900 dark:bg-white dark:text-slate-900 text-white px-8 py-3 text-xs font-black uppercase tracking-widest shadow-lg transition-opacity hover:opacity-90 active:scale-95"
+          >
+            Check Answers ✓
+          </button>
+        </div>
+      </div>
+    </main>
+
+    <script>
+      const wordList = [
+        "active",
+        "computer system",
+        "cash",
+        "form",
+        "account",
+        "email",
+        "signature",
+        "deposit",
+        "ID card",
+      ];
+      const zones = document.querySelectorAll(".drop-zone");
+      const bankEl = document.getElementById("word-bank");
+
+      // ── Build word bank ──
+      function buildBank() {
+        bankEl.innerHTML = "";
+        [...wordList]
+          .sort(() => Math.random() - 0.5)
+          .forEach((word) => {
+            const tag = document.createElement("div");
+            tag.className = "word-tag";
+            tag.draggable = true;
+            tag.dataset.word = word;
+            tag.id = `tag-${word.replace(/\s+/g, "-")}`;
+            tag.innerHTML = `<span>${word}</span>`;
+            tag.addEventListener("dragstart", (e) => {
+              e.dataTransfer.setData("text", word);
+              setTimeout(() => tag.classList.add("used"), 0);
+            });
+            tag.addEventListener("dragend", () => {
+              const isPlaced = [...zones].some(
+                (z) => z.dataset.current === word,
+              );
+              if (!isPlaced) tag.classList.remove("used");
+            });
+            bankEl.appendChild(tag);
+          });
+      }
+
+      // ── Drop zone logic ──
+      zones.forEach((zone) => {
+        zone.addEventListener("dragover", (e) => {
+          e.preventDefault();
+          zone.classList.add("dragover");
+        });
+        zone.addEventListener("dragleave", () =>
+          zone.classList.remove("dragover"),
+        );
+
+        zone.addEventListener("drop", (e) => {
+          e.preventDefault();
+          zone.classList.remove("dragover");
+
+          const word = e.dataTransfer.getData("text");
+          if (!word) return;
+
+          // return previous occupant to bank
+          if (zone.dataset.current) returnToBank(zone.dataset.current);
+
+          // hide the dragged tag from bank
+          const tag = document.getElementById(
+            `tag-${word.replace(/\s+/g, "-")}`,
+          );
+          if (tag) tag.classList.add("used");
+
+          zone.textContent = word;
+          zone.dataset.current = word;
+          zone.classList.remove("correct", "wrong");
+          zone.classList.add("filled");
+        });
+
+        // click to return (only if not yet correct)
+        zone.addEventListener("click", () => {
+          if (zone.dataset.current && !zone.classList.contains("correct")) {
+            returnToBank(zone.dataset.current);
+            zone.textContent = "";
+            zone.dataset.current = "";
+            zone.classList.remove("filled", "wrong");
+          }
+        });
+      });
+
+      function returnToBank(word) {
+        const tag = document.getElementById(`tag-${word.replace(/\s+/g, "-")}`);
+        if (!tag) return;
+        tag.classList.remove("used");
+      }
+
+      // ── Validate & check completion ──
+      function validateQuiz() {
+        let allCorrect = true;
+
+        zones.forEach((zone) => {
+          if (!zone.dataset.current) {
+            allCorrect = false;
+            return;
+          }
+
+          const isRight =
+            zone.dataset.current.trim().toLowerCase() ===
+            zone.dataset.answer.toLowerCase();
+
+          zone.classList.remove("filled", "wrong", "correct");
+
+          if (isRight) {
+            zone.classList.add("correct");
+            gsap.fromTo(
+              zone,
+              { scale: 1 },
+              {
+                scale: 1.12,
+                duration: 0.2,
+                yoyo: true,
+                repeat: 1,
+                ease: "power2.inOut",
+              },
+            );
+          } else {
+            allCorrect = false;
+            zone.classList.add("wrong");
+            gsap.fromTo(
+              zone,
+              { x: 0 },
+              {
+                x: [-5, 5, -4, 4, 0],
+                duration: 0.35,
+                ease: "power2.inOut",
+                onComplete: () => {
+                  setTimeout(() => {
+                    returnToBank(zone.dataset.current);
+                    zone.textContent = "";
+                    zone.dataset.current = "";
+                    zone.classList.remove("wrong", "filled");
+                  }, 500);
+                },
+              },
+            );
+          }
+        });
+
+        // ── Only complete the slide if EVERYTHING is correct ──
+        if (allCorrect) {
+          const toast = document.createElement("div");
+          toast.className =
+            "fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 rounded-2xl bg-emerald-500 text-white px-6 py-3.5 shadow-2xl shadow-emerald-500/30 text-sm font-black";
+          toast.innerHTML = "🎉 Perfect! All answers correct.";
+          document.body.appendChild(toast);
+
+          if (window.gsap) {
+            gsap.fromTo(
+              toast,
+              { y: 30, opacity: 0 },
+              {
+                y: 0,
+                opacity: 1,
+                duration: 0.5,
+                ease: "back.out(1.5)",
+              },
+            );
+            gsap.to(toast, {
+              opacity: 0,
+              y: 20,
+              duration: 0.4,
+              ease: "power2.in",
+              delay: 3.5,
+              onComplete: () => toast.remove(),
+            });
+          }
+
+          window.parent.postMessage({ type: "SLIDE_COMPLETE" }, "*");
+        }
+      }
+
+      // ── Reset ──
+      function resetAll() {
+        zones.forEach((zone) => {
+          zone.textContent = "";
+          zone.dataset.current = "";
+          zone.classList.remove("filled", "correct", "wrong");
+        });
+        buildBank();
+      }
+
+      buildBank();
+
+      // ── Entrance animation ──
+      document.addEventListener("DOMContentLoaded", () => {
+        gsap.to(".enter-item", {
+          opacity: 1,
+          y: 0,
+          duration: 0.5,
+          stagger: 0.1,
+          ease: "power2.out",
+          clearProps: "transform",
+        });
+      });
+    </script>
+  </body>
+</html>

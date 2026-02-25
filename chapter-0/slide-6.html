@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en" class="h-full">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Boston English Center – Setting up a Bank Account</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+
+    <script>
+      tailwind.config = {
+        darkMode: "class",
+        theme: { extend: { fontFamily: { sans: ["Plus Jakarta Sans", "ui-sans-serif", "system-ui"] } } },
+      };
+      function applyInitialTheme() {
+        const saved = localStorage.getItem("editor-theme-preference");
+        const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.classList.toggle("dark", saved ? saved === "dark" : prefersDark);
+      }
+      applyInitialTheme();
+      window.addEventListener("message", (e) => {
+        if (e.data?.type === "SET_THEME") {
+          document.documentElement.classList.toggle("dark", e.data.theme === "dark");
+          localStorage.setItem("editor-theme-preference", e.data.theme);
+        }
+      });
+    </script>
+
+    <style>
+      /* ── Script panel ── */
+      .script-panel {
+        max-height: 0;
+        overflow: hidden;
+        transition: max-height 0.45s cubic-bezier(0.4,0,0.2,1), opacity 0.3s ease;
+        opacity: 0;
+      }
+      .script-panel.open {
+        max-height: 400px;
+        opacity: 1;
+      }
+
+      /* ── Control buttons ── */
+      .ctrl-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        border-radius: 1rem;
+        padding: 10px 20px;
+        font-size: 13px;
+        font-weight: 800;
+        transition: all 0.18s ease;
+        cursor: pointer;
+        border: 1.5px solid transparent;
+      }
+      .ctrl-btn:hover  { transform: translateY(-2px); }
+      .ctrl-btn:active { transform: scale(0.96); }
+
+      /* ── Scrollbar ── */
+      ::-webkit-scrollbar { width: 4px; }
+      ::-webkit-scrollbar-track { background: transparent; }
+      ::-webkit-scrollbar-thumb { background: rgba(99,102,241,0.3); border-radius: 99px; }
+
+      /* ── Entrance ── */
+      #video-phase { opacity: 0; }
+    </style>
+  </head>
+
+  <body class="h-full overflow-x-hidden bg-slate-50 text-slate-900 dark:bg-slate-900 dark:text-slate-50">
+
+    <!-- Background blobs -->
+    <div class="pointer-events-none fixed inset-0 z-0">
+      <div class="absolute -top-28 -left-28 h-80 w-80 rounded-full bg-indigo-500/15 blur-3xl dark:bg-indigo-500/25"></div>
+      <div class="absolute -bottom-36 -right-28 h-96 w-96 rounded-full bg-blue-500/10 blur-3xl dark:bg-blue-500/20"></div>
+      <div class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-96 w-96 rounded-full bg-violet-400/5 blur-3xl dark:bg-violet-500/8"></div>
+    </div>
+
+    <main class="relative z-10 min-h-[100dvh] flex flex-col items-center justify-center px-5 py-8 lg:px-12">
+      <div class="w-full max-w-[1000px]">
+
+        <section id="video-phase" style="display:flex;" class="flex-col gap-0">
+
+          <!-- Single unified card -->
+          <div class="rounded-[2.5rem] border border-white/80 bg-white/45 backdrop-blur-md shadow-2xl dark:border-slate-700/50 dark:bg-slate-800/45 overflow-hidden">
+            <div class="flex flex-col lg:flex-row">
+
+              <!-- LEFT: video -->
+              <div class="lg:w-[260px] xl:w-[300px] flex-shrink-0 bg-black flex items-center justify-center" style="min-height:260px;">
+                <video
+                  id="main-video"
+                  class="w-full object-contain"
+                  style="max-height:62vh;"
+                  controls
+                  preload="metadata"
+                >
+                  <source src="../resources/slide-6/slide-video-at-the-bank.mp4"  type="video/mp4" />
+                  <source src="../resources/slide-6/slide-video-at-the-bank.webm" type="video/webm" />
+                  <source src="../resources/slide-6/slide-video-at-the-bank.mov"  type="video/quicktime" />
+                  <source src="../resources/slide-6/slide-video-at-the-bank"      type="video/mp4" />
+                </video>
+              </div>
+
+              <!-- RIGHT: content -->
+              <div class="flex flex-col flex-1 p-7 gap-5 min-w-0">
+
+                <!-- Title -->
+                <div>
+                  <div class="inline-flex items-center gap-2 rounded-full bg-indigo-50 border border-indigo-100 dark:bg-indigo-500/15 dark:border-indigo-500/25 px-4 py-1.5 mb-3">
+                    <span class="h-1.5 w-1.5 rounded-full bg-indigo-500 animate-pulse"></span>
+                    <span class="text-[10.5px] font-extrabold uppercase tracking-widest text-indigo-600 dark:text-indigo-300">Video Study</span>
+                  </div>
+                  <h1 class="text-3xl font-black tracking-tight lg:text-4xl leading-tight">
+                    Setting up a <span class="bg-gradient-to-br from-indigo-600 to-blue-500 bg-clip-text text-transparent">Bank Account</span>
+                  </h1>
+                  <p class="text-sm font-semibold text-slate-400 dark:text-slate-500 mt-1.5">Watch the dialogue, then read the script.</p>
+                </div>
+
+                <!-- Divider -->
+                <div class="h-px bg-slate-100 dark:bg-slate-700/60"></div>
+
+                <!-- Script panel (collapsible) -->
+                <div class="flex-1 min-h-0">
+                  <div class="script-panel rounded-[1.2rem] border border-slate-100/80 bg-white/60 dark:border-slate-700/50 dark:bg-slate-800/60" id="script-panel">
+                    <div class="p-4 overflow-y-auto" style="max-height:260px;">
+                      <!-- legend -->
+                      <div class="flex items-center justify-between mb-3">
+                        <span class="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-widest text-slate-400 dark:text-slate-500">
+                          <span class="w-2 h-2 rounded-full bg-slate-300 dark:bg-slate-600 inline-block"></span>Customer
+                        </span>
+                        <span class="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-widest text-indigo-400 dark:text-indigo-500">
+                          Employee<span class="w-2 h-2 rounded-full bg-indigo-400 dark:bg-indigo-500 inline-block"></span>
+                        </span>
+                      </div>
+
+                      <!-- chat bubbles -->
+                      <div class="space-y-2 text-sm">
+
+                        <!-- Customer left -->
+                        <div class="flex justify-start">
+                          <div class="max-w-[78%] rounded-2xl rounded-tl-sm bg-slate-100 dark:bg-slate-700/70 text-slate-700 dark:text-slate-200 px-3.5 py-2 font-medium leading-snug">Good morning.</div>
+                        </div>
+                        <!-- Employee right -->
+                        <div class="flex justify-end">
+                          <div class="max-w-[78%] rounded-2xl rounded-tr-sm bg-indigo-500 text-white px-3.5 py-2 font-medium leading-snug">Good morning, sir.</div>
+                        </div>
+
+                        <div class="flex justify-end">
+                          <div class="max-w-[78%] rounded-2xl rounded-tr-sm bg-indigo-500 text-white px-3.5 py-2 font-medium leading-snug">How can I help you today?</div>
+                        </div>
+
+                        <div class="flex justify-start">
+                          <div class="max-w-[78%] rounded-2xl rounded-tl-sm bg-slate-100 dark:bg-slate-700/70 text-slate-700 dark:text-slate-200 px-3.5 py-2 font-medium leading-snug">I'd like to open a new savings account.</div>
+                        </div>
+
+                        <div class="flex justify-end">
+                          <div class="max-w-[78%] rounded-2xl rounded-tr-sm bg-indigo-500 text-white px-3.5 py-2 font-medium leading-snug">Sure. Do you have your ID card with you?</div>
+                        </div>
+
+                        <div class="flex justify-start">
+                          <div class="max-w-[78%] rounded-2xl rounded-tl-sm bg-slate-100 dark:bg-slate-700/70 text-slate-700 dark:text-slate-200 px-3.5 py-2 font-medium leading-snug">Yes, here it is.</div>
+                        </div>
+
+                        <div class="flex justify-end">
+                          <div class="max-w-[78%] rounded-2xl rounded-tr-sm bg-indigo-500 text-white px-3.5 py-2 font-medium leading-snug">Thank you. Please fill out this form.</div>
+                        </div>
+
+                        <div class="flex justify-start">
+                          <div class="max-w-[78%] rounded-2xl rounded-tl-sm bg-slate-100 dark:bg-slate-700/70 text-slate-700 dark:text-slate-200 px-3.5 py-2 font-medium leading-snug">Okay. Do I need to give a photo too?</div>
+                        </div>
+
+                        <div class="flex justify-end">
+                          <div class="max-w-[78%] rounded-2xl rounded-tr-sm bg-indigo-500 text-white px-3.5 py-2 font-medium leading-snug">Yes. One passport-size photo is required.</div>
+                        </div>
+
+                        <div class="flex justify-start">
+                          <div class="max-w-[78%] rounded-2xl rounded-tl-sm bg-slate-100 dark:bg-slate-700/70 text-slate-700 dark:text-slate-200 px-3.5 py-2 font-medium leading-snug">All right. I have one with me.</div>
+                        </div>
+
+                        <div class="flex justify-end">
+                          <div class="max-w-[78%] rounded-2xl rounded-tr-sm bg-indigo-500 text-white px-3.5 py-2 font-medium leading-snug">Perfect. How much would you like to deposit today?</div>
+                        </div>
+
+                        <div class="flex justify-start">
+                          <div class="max-w-[78%] rounded-2xl rounded-tl-sm bg-slate-100 dark:bg-slate-700/70 text-slate-700 dark:text-slate-200 px-3.5 py-2 font-medium leading-snug">I'd like to deposit $500.</div>
+                        </div>
+
+                        <div class="flex justify-end">
+                          <div class="max-w-[78%] rounded-2xl rounded-tr-sm bg-indigo-500 text-white px-3.5 py-2 font-medium leading-snug">No problem. Please hand me the cash.</div>
+                        </div>
+
+                        <div class="flex justify-start">
+                          <div class="max-w-[78%] rounded-2xl rounded-tl-sm bg-slate-100 dark:bg-slate-700/70 text-slate-700 dark:text-slate-200 px-3.5 py-2 font-medium leading-snug">Here you go.</div>
+                        </div>
+
+                        <div class="flex justify-end">
+                          <div class="max-w-[78%] rounded-2xl rounded-tr-sm bg-indigo-500 text-white px-3.5 py-2 font-medium leading-snug">Thank you. I'll enter the details into the system.</div>
+                        </div>
+
+                        <div class="flex justify-start">
+                          <div class="max-w-[78%] rounded-2xl rounded-tl-sm bg-slate-100 dark:bg-slate-700/70 text-slate-700 dark:text-slate-200 px-3.5 py-2 font-medium leading-snug">How long will it take to get my account active?</div>
+                        </div>
+
+                        <div class="flex justify-end">
+                          <div class="max-w-[78%] rounded-2xl rounded-tr-sm bg-indigo-500 text-white px-3.5 py-2 font-medium leading-snug">Just a few minutes. You'll also receive an ATM card soon.</div>
+                        </div>
+
+                        <div class="flex justify-start">
+                          <div class="max-w-[78%] rounded-2xl rounded-tl-sm bg-slate-100 dark:bg-slate-700/70 text-slate-700 dark:text-slate-200 px-3.5 py-2 font-medium leading-snug">Great. Thank you for your help.</div>
+                        </div>
+
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Controls -->
+                <div class="flex flex-wrap items-center gap-3 pt-1 mt-auto">
+                  <button onclick="replayVideo()" class="ctrl-btn bg-slate-100 dark:bg-slate-700/80 text-slate-700 dark:text-slate-200">
+                    🔄 Replay
+                  </button>
+                  <button id="script-btn" onclick="toggleScript()" class="ctrl-btn bg-slate-100 dark:bg-slate-700/80 text-slate-700 dark:text-slate-200">
+                    📖 Read Script
+                  </button>
+                </div>
+
+              </div>
+            </div>
+          </div>
+
+        </section>
+
+      </div>
+    </main>
+
+    <script>
+      function replayVideo() {
+        const v = document.getElementById("main-video");
+        v.currentTime = 0;
+        v.play();
+      }
+
+      let scriptOpen = false;
+      function toggleScript() {
+        const panel = document.getElementById("script-panel");
+        const btn   = document.getElementById("script-btn");
+        scriptOpen = !scriptOpen;
+        panel.classList.toggle("open", scriptOpen);
+        btn.textContent = scriptOpen ? "🙈 Hide Script" : "📖 Read Script";
+      }
+
+      document.addEventListener("DOMContentLoaded", () => {
+        if (window.gsap) {
+          gsap.to("#video-phase", { opacity: 1, duration: 0.6, ease: "power3.out", delay: 0.1 });
+        } else {
+          document.getElementById("video-phase").style.opacity = 1;
+        }
+      });
+    </script>
+  </body>
+</html>

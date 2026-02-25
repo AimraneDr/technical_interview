@@ -1,0 +1,812 @@
+<!doctype html>
+<html lang="en" class="h-full">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Boston English Center - Paying Bills</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800;900&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+
+    <script>
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ["Plus Jakarta Sans", "ui-sans-serif", "system-ui"],
+            },
+          },
+        },
+      };
+      function applyInitialTheme() {
+        const saved = localStorage.getItem("editor-theme-preference");
+        const prefersDark = window.matchMedia(
+          "(prefers-color-scheme: dark)",
+        ).matches;
+        const useDark = saved ? saved === "dark" : prefersDark;
+        document.documentElement.classList.toggle("dark", useDark);
+      }
+      applyInitialTheme();
+      window.addEventListener("message", (event) => {
+        if (event.data && event.data.type === "SET_THEME") {
+          const isDark = event.data.theme === "dark";
+          document.documentElement.classList.toggle("dark", isDark);
+          localStorage.setItem("editor-theme-preference", event.data.theme);
+        }
+      });
+    </script>
+
+    <style>
+      /* ── 3D Scene ── */
+      .scene {
+        perspective: 900px;
+        perspective-origin: 50% 45%;
+      }
+
+      /* ── Credit Card ── */
+      .card-3d {
+        width: 280px;
+        height: 175px;
+        position: relative;
+        transform-style: preserve-3d;
+        transform: rotateX(18deg) rotateY(-22deg) rotateZ(2deg);
+        animation: cardFloat 6s ease-in-out infinite;
+        filter: drop-shadow(0 28px 40px rgba(79, 70, 229, 0.35));
+        border-radius: 18px;
+      }
+      .card-face {
+        position: absolute;
+        inset: 0;
+        border-radius: 18px;
+        background: linear-gradient(
+          135deg,
+          #4f46e5 0%,
+          #2563eb 55%,
+          #0ea5e9 100%
+        );
+        padding: 20px;
+        box-shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.25),
+          inset 0 -1px 0 rgba(0, 0, 0, 0.2),
+          0 0 0 1px rgba(255, 255, 255, 0.08);
+        overflow: hidden;
+      }
+      .card-face::before {
+        content: "";
+        position: absolute;
+        top: -60%;
+        right: -30%;
+        width: 220px;
+        height: 220px;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.08);
+      }
+      .card-face::after {
+        content: "";
+        position: absolute;
+        bottom: -40%;
+        left: -10%;
+        width: 160px;
+        height: 160px;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.06);
+      }
+      .card-chip {
+        width: 38px;
+        height: 28px;
+        border-radius: 5px;
+        background: linear-gradient(135deg, #fbbf24, #f59e0b);
+        position: relative;
+        z-index: 1;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+      }
+      .card-chip::before {
+        content: "";
+        position: absolute;
+        inset: 6px;
+        border-radius: 2px;
+        border: 1.5px solid rgba(0, 0, 0, 0.2);
+      }
+      .card-number {
+        font-family: "Courier New", monospace;
+        color: rgba(255, 255, 255, 0.9);
+        font-size: 13px;
+        letter-spacing: 3px;
+        position: relative;
+        z-index: 1;
+      }
+      .card-label {
+        font-size: 9px;
+        color: rgba(255, 255, 255, 0.55);
+        text-transform: uppercase;
+        letter-spacing: 1.5px;
+      }
+      .card-name {
+        font-size: 12px;
+        font-weight: 700;
+        color: rgba(255, 255, 255, 0.92);
+        letter-spacing: 1px;
+        text-transform: uppercase;
+      }
+      .card-logo {
+        display: flex;
+        align-items: center;
+        gap: -4px;
+      }
+      .card-logo-circle {
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        opacity: 0.9;
+      }
+
+      @keyframes cardFloat {
+        0%,
+        100% {
+          transform: rotateX(18deg) rotateY(-22deg) rotateZ(2deg)
+            translateY(0px);
+        }
+        50% {
+          transform: rotateX(14deg) rotateY(-18deg) rotateZ(1deg)
+            translateY(-10px);
+        }
+      }
+
+      /* ── Bill / Receipt ── */
+      .bill-3d {
+        width: 160px;
+        background: #fff;
+        border-radius: 10px;
+        padding: 14px;
+        transform: rotateX(8deg) rotateY(12deg) rotateZ(-4deg);
+        box-shadow:
+          0 20px 50px rgba(0, 0, 0, 0.18),
+          0 4px 8px rgba(0, 0, 0, 0.1);
+        animation: billFloat 7s ease-in-out infinite;
+        position: relative;
+      }
+      .dark .bill-3d {
+        background: #1e2a45;
+        box-shadow:
+          0 20px 50px rgba(0, 0, 0, 0.5),
+          0 4px 8px rgba(0, 0, 0, 0.3);
+      }
+      .bill-3d::before {
+        content: "";
+        position: absolute;
+        top: -6px;
+        left: 10px;
+        right: 10px;
+        height: 6px;
+        background: #e8e8e8;
+        border-radius: 3px 3px 0 0;
+      }
+      .dark .bill-3d::before {
+        background: #162035;
+      }
+      .bill-line {
+        height: 7px;
+        border-radius: 4px;
+        background: #e2e8f0;
+        margin-bottom: 7px;
+      }
+      .dark .bill-line {
+        background: #2d3f5e;
+      }
+      .bill-amount {
+        font-weight: 900;
+        font-size: 20px;
+        color: #4f46e5;
+        margin-top: 8px;
+        margin-bottom: 4px;
+      }
+      .bill-total-line {
+        border-top: 1.5px dashed #cbd5e1;
+        margin: 8px 0;
+      }
+      .dark .bill-total-line {
+        border-color: #2d3f5e;
+      }
+      .bill-stamp {
+        position: absolute;
+        bottom: 12px;
+        right: 10px;
+        border: 2.5px solid #22c55e;
+        color: #22c55e;
+        font-size: 8px;
+        font-weight: 900;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        padding: 2px 6px;
+        border-radius: 4px;
+        transform: rotate(-12deg);
+        opacity: 0.9;
+      }
+      @keyframes billFloat {
+        0%,
+        100% {
+          transform: rotateX(8deg) rotateY(12deg) rotateZ(-4deg) translateY(0);
+        }
+        50% {
+          transform: rotateX(5deg) rotateY(10deg) rotateZ(-3deg)
+            translateY(-8px);
+        }
+      }
+
+      /* ── Second Bill (behind) ── */
+      .bill-back {
+        width: 150px;
+        background: #f1f5f9;
+        border-radius: 10px;
+        padding: 14px;
+        transform: rotateX(10deg) rotateY(15deg) rotateZ(-6deg);
+        box-shadow: 0 14px 35px rgba(0, 0, 0, 0.12);
+        animation: billBackFloat 8s ease-in-out infinite 0.5s;
+        position: relative;
+      }
+      .dark .bill-back {
+        background: #162035;
+        box-shadow: 0 14px 35px rgba(0, 0, 0, 0.4);
+      }
+      @keyframes billBackFloat {
+        0%,
+        100% {
+          transform: rotateX(10deg) rotateY(15deg) rotateZ(-6deg) translateY(0);
+        }
+        50% {
+          transform: rotateX(7deg) rotateY(12deg) rotateZ(-5deg)
+            translateY(-12px);
+        }
+      }
+
+      /* ── Coin ── */
+      .coin {
+        width: 52px;
+        height: 52px;
+        border-radius: 50%;
+        background: linear-gradient(145deg, #fde68a, #f59e0b, #d97706);
+        box-shadow:
+          0 6px 20px rgba(217, 119, 6, 0.5),
+          inset 0 2px 4px rgba(255, 255, 255, 0.4),
+          inset 0 -2px 4px rgba(0, 0, 0, 0.15);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 20px;
+        animation: coinSpin 10s linear infinite;
+        position: relative;
+      }
+      .coin::after {
+        content: "";
+        position: absolute;
+        inset: 4px;
+        border-radius: 50%;
+        border: 1.5px solid rgba(255, 255, 255, 0.3);
+      }
+      @keyframes coinSpin {
+        0% {
+          transform: rotateY(0deg) rotateZ(8deg);
+        }
+        100% {
+          transform: rotateY(360deg) rotateZ(8deg);
+        }
+      }
+
+      .coin-sm {
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        background: linear-gradient(145deg, #d1d5db, #9ca3af, #6b7280);
+        box-shadow:
+          0 4px 12px rgba(107, 114, 128, 0.45),
+          inset 0 2px 3px rgba(255, 255, 255, 0.35);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 14px;
+        animation: coinSmFloat 5s ease-in-out infinite 1s;
+      }
+      @keyframes coinSmFloat {
+        0%,
+        100% {
+          transform: translateY(0) rotate(5deg);
+        }
+        50% {
+          transform: translateY(-6px) rotate(10deg);
+        }
+      }
+
+      /* ── Wallet ── */
+      .wallet-3d {
+        width: 100px;
+        height: 65px;
+        background: linear-gradient(135deg, #92400e, #78350f);
+        border-radius: 12px;
+        transform: rotateX(15deg) rotateY(-10deg) rotateZ(3deg);
+        box-shadow:
+          0 16px 40px rgba(120, 53, 15, 0.5),
+          inset 0 1px 0 rgba(255, 255, 255, 0.15);
+        animation: walletFloat 6.5s ease-in-out infinite 0.8s;
+        position: relative;
+        overflow: hidden;
+      }
+      .wallet-3d::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 50%;
+        background: linear-gradient(135deg, #a16207, #92400e);
+        border-bottom: 2px solid rgba(0, 0, 0, 0.2);
+      }
+      .wallet-3d::after {
+        content: "";
+        position: absolute;
+        right: 10px;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        border: 2px solid rgba(255, 255, 255, 0.15);
+        background: rgba(0, 0, 0, 0.15);
+      }
+      @keyframes walletFloat {
+        0%,
+        100% {
+          transform: rotateX(15deg) rotateY(-10deg) rotateZ(3deg) translateY(0);
+        }
+        50% {
+          transform: rotateX(11deg) rotateY(-7deg) rotateZ(2deg)
+            translateY(-8px);
+        }
+      }
+
+      /* ── Sparkles ── */
+      .sparkle {
+        position: absolute;
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: #a5b4fc;
+        animation: sparklePop 3s ease-in-out infinite;
+      }
+      @keyframes sparklePop {
+        0%,
+        100% {
+          opacity: 0;
+          transform: scale(0.5);
+        }
+        50% {
+          opacity: 1;
+          transform: scale(1.2);
+        }
+      }
+
+      /* Entrance opacity */
+      .unit-badge,
+      .hero-title,
+      .hero-subtitle,
+      .cta-line,
+      .scene-wrapper,
+      .student-character {
+        opacity: 0;
+      }
+
+      @keyframes studentBob {
+        0%,
+        100% {
+          transform: translateY(0);
+        }
+        50% {
+          transform: translateY(-6px);
+        }
+      }
+      @keyframes armRaise {
+        0%,
+        100% {
+          transform: rotate(0deg);
+        }
+        40% {
+          transform: rotate(-15deg);
+        }
+        60% {
+          transform: rotate(-8deg);
+        }
+      }
+      @keyframes bubblePop {
+        0%,
+        100% {
+          transform: scale(1) translateY(0);
+        }
+        50% {
+          transform: scale(1.04) translateY(-4px);
+        }
+      }
+    </style>
+  </head>
+
+  <body
+    class="h-full overflow-x-hidden bg-slate-50 text-slate-900 dark:bg-slate-900 dark:text-slate-50"
+  >
+    <!-- Background blobs -->
+    <div class="pointer-events-none fixed inset-0 z-0">
+      <div
+        class="absolute -top-28 -left-28 h-80 w-80 rounded-full bg-indigo-500/15 blur-3xl dark:bg-indigo-500/25"
+      ></div>
+      <div
+        class="absolute -bottom-36 -right-28 h-96 w-96 rounded-full bg-blue-500/10 blur-3xl dark:bg-blue-500/20"
+      ></div>
+      <div
+        class="absolute left-1/2 top-[85%] -translate-x-1/2 h-[28rem] w-[28rem] rounded-full bg-emerald-500/10 blur-3xl dark:bg-emerald-500/15"
+      ></div>
+    </div>
+
+    <main
+      class="relative z-10 min-h-[100dvh] flex flex-col items-center justify-center px-6 py-10 lg:px-16"
+    >
+      <div class="w-full max-w-[1200px]">
+        <section
+          class="grid grid-cols-1 gap-12 lg:grid-cols-[1.1fr_0.9fr] lg:gap-20 lg:items-center"
+        >
+          <div class="text-section z-10 text-center lg:text-left">
+            <div
+              class="unit-badge mb-6 inline-flex items-center rounded-full border border-indigo-100 bg-indigo-50 px-5 py-2 text-[0.75rem] font-extrabold uppercase tracking-[0.15em] text-indigo-600 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300"
+            >
+              A1. Beginner — Unit 4: Home & Daily Needs
+            </div>
+
+            <h1
+              class="hero-title mb-6 text-4xl font-black leading-[1.05] tracking-tight sm:text-5xl lg:text-[4.5rem]"
+            >
+              Lesson 3 <br />
+              <span
+                class="bg-gradient-to-br from-indigo-600 to-blue-500 bg-clip-text text-transparent"
+                >Paying Bills</span
+              >
+            </h1>
+
+            <p
+              class="hero-subtitle mb-4 max-w-[480px] text-xl font-medium italic leading-[1.6] text-slate-600 lg:mx-0 mx-auto dark:text-slate-300"
+            >
+              "Cut your coat according to your cloth"
+            </p>
+
+            <div
+              class="cta-line flex items-center justify-center gap-6 lg:justify-start mb-8"
+            >
+              <button
+                id="start-btn"
+                class="group relative flex items-center gap-4 rounded-[1.2rem] bg-slate-900 px-8 py-4 text-lg font-black text-white shadow-2xl transition-all hover:scale-105 active:scale-95 sm:rounded-[2rem] sm:px-10 sm:py-5 dark:bg-white dark:text-slate-900 dark:shadow-indigo-500/30"
+              >
+                <span>Start Session</span>
+                <span
+                  class="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-500 text-xs transition-transform group-hover:rotate-12"
+                  >⚡</span
+                >
+              </button>
+            </div>
+          </div>
+
+          <!-- ── 3D Scene ── -->
+          <div
+            class="scene-wrapper relative flex items-center justify-center"
+            style="min-height: 380px"
+          >
+            <div
+              class="scene relative w-full flex items-center justify-center"
+              style="height: 380px"
+            >
+              <div
+                class="sparkle"
+                style="top: 8%; left: 20%; animation-delay: 0s"
+              ></div>
+              <div
+                class="sparkle"
+                style="
+                  top: 15%;
+                  right: 18%;
+                  animation-delay: 0.7s;
+                  width: 4px;
+                  height: 4px;
+                  background: #6ee7b7;
+                "
+              ></div>
+              <div
+                class="sparkle"
+                style="
+                  bottom: 20%;
+                  left: 10%;
+                  animation-delay: 1.4s;
+                  width: 5px;
+                  height: 5px;
+                  background: #fbbf24;
+                "
+              ></div>
+              <div
+                class="sparkle"
+                style="
+                  bottom: 10%;
+                  right: 22%;
+                  animation-delay: 2s;
+                  width: 4px;
+                  height: 4px;
+                "
+              ></div>
+              <div
+                class="sparkle"
+                style="
+                  top: 40%;
+                  right: 8%;
+                  animation-delay: 0.4s;
+                  width: 3px;
+                  height: 3px;
+                  background: #f9a8d4;
+                "
+              ></div>
+
+              <div
+                style="
+                  position: absolute;
+                  top: 30px;
+                  left: calc(50% - 60px);
+                  transform: translate(-50%, 0);
+                "
+              >
+                <div class="bill-back">
+                  <div class="bill-line" style="width: 60%; opacity: 0.5"></div>
+                  <div class="bill-line" style="width: 90%; opacity: 0.5"></div>
+                  <div class="bill-line" style="width: 70%; opacity: 0.5"></div>
+                  <div class="bill-line" style="width: 50%; opacity: 0.5"></div>
+                </div>
+              </div>
+
+              <div
+                style="
+                  position: absolute;
+                  top: 20px;
+                  left: 50%;
+                  transform: translateX(-50%);
+                "
+              >
+                <div class="card-3d">
+                  <div
+                    class="card-face flex flex-col justify-between"
+                    style="height: 100%"
+                  >
+                    <div class="flex justify-between items-start">
+                      <div class="card-chip"></div>
+                      <div
+                        style="
+                          color: rgba(255, 255, 255, 0.7);
+                          font-size: 11px;
+                          font-weight: 700;
+                          letter-spacing: 1px;
+                          position: relative;
+                          z-index: 1;
+                        "
+                      >
+                        BEC BANK
+                      </div>
+                    </div>
+                    <div>
+                      <div class="card-number" style="margin-bottom: 8px">
+                        4756 •••• •••• 3847
+                      </div>
+                      <div class="flex justify-between items-end">
+                        <div style="position: relative; z-index: 1">
+                          <div class="card-label">Card Holder</div>
+                          <div class="card-name">A. Student</div>
+                        </div>
+                        <div style="position: relative; z-index: 1">
+                          <div class="card-label">Expires</div>
+                          <div class="card-name" style="font-size: 11px">
+                            08 / 28
+                          </div>
+                        </div>
+                        <div
+                          class="card-logo"
+                          style="position: relative; z-index: 1"
+                        >
+                          <div
+                            class="card-logo-circle"
+                            style="background: #ef4444; margin-right: -10px"
+                          ></div>
+                          <div
+                            class="card-logo-circle"
+                            style="background: #f97316; opacity: 0.85"
+                          ></div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div
+                style="
+                  position: absolute;
+                  bottom: 30px;
+                  left: calc(50% + 40px);
+                  transform: translate(-50%, 0);
+                "
+              >
+                <div class="bill-3d">
+                  <div
+                    style="
+                      font-size: 10px;
+                      font-weight: 800;
+                      color: #4f46e5;
+                      text-transform: uppercase;
+                      letter-spacing: 1.5px;
+                      margin-bottom: 10px;
+                    "
+                    class="dark:text-indigo-400"
+                  >
+                    Invoice #0042
+                  </div>
+                  <div class="bill-line" style="width: 100%"></div>
+                  <div
+                    style="
+                      display: flex;
+                      justify-content: space-between;
+                      font-size: 9px;
+                      margin-bottom: 4px;
+                    "
+                    class="text-slate-500 dark:text-slate-400"
+                  >
+                    <span>Electricity</span><span>$45.00</span>
+                  </div>
+                  <div
+                    style="
+                      display: flex;
+                      justify-content: space-between;
+                      font-size: 9px;
+                      margin-bottom: 4px;
+                    "
+                    class="text-slate-500 dark:text-slate-400"
+                  >
+                    <span>Internet</span><span>$29.99</span>
+                  </div>
+                  <div
+                    style="
+                      display: flex;
+                      justify-content: space-between;
+                      font-size: 9px;
+                      margin-bottom: 4px;
+                    "
+                    class="text-slate-500 dark:text-slate-400"
+                  >
+                    <span>Water</span><span>$18.50</span>
+                  </div>
+                  <div class="bill-total-line"></div>
+                  <div class="bill-amount">$93.49</div>
+                  <div class="bill-stamp">PAID</div>
+                </div>
+              </div>
+
+              <div
+                style="
+                  position: absolute;
+                  bottom: 25px;
+                  left: calc(50% - 130px);
+                  transform: translate(-50%, 0);
+                "
+              >
+                <div class="wallet-3d"></div>
+              </div>
+
+              <div
+                style="position: absolute; top: 55%; right: calc(50% - 195px)"
+              >
+                <div class="coin">💰</div>
+              </div>
+
+              <div
+                style="position: absolute; top: 20%; left: calc(50% - 170px)"
+              >
+                <div class="coin-sm">🪙</div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <script>
+      document.addEventListener("DOMContentLoaded", () => {
+        if (window.gsap) {
+          const tl = gsap.timeline();
+          tl.to(".unit-badge", {
+            opacity: 1,
+            y: -10,
+            duration: 0.5,
+            ease: "back.out(1.7)",
+          })
+            .to(
+              ".hero-title",
+              { opacity: 1, y: -15, duration: 0.6, ease: "power4.out" },
+              "-=0.3",
+            )
+            .to(
+              ".hero-subtitle",
+              { opacity: 1, y: -10, duration: 0.5, ease: "power3.out" },
+              "-=0.3",
+            )
+            .to(".cta-line", { opacity: 1, duration: 0.5 }, "-=0.2")
+            .to(
+              ".student-character",
+              { opacity: 1, x: 0, duration: 0.6, ease: "back.out(1.4)" },
+              "-=0.2",
+            )
+            .to(
+              ".scene-wrapper",
+              {
+                opacity: 1,
+                scale: 1,
+                duration: 0.9,
+                ease: "power3.out",
+                clearProps: "transform",
+              },
+              "-=0.7",
+            );
+        } else {
+          document
+            .querySelectorAll(
+              ".unit-badge,.hero-title,.hero-subtitle,.cta-line,.scene-wrapper,.student-character",
+            )
+            .forEach((el) => (el.style.opacity = 1));
+        }
+
+        const startBtn = document.getElementById("start-btn");
+        if (startBtn) {
+          startBtn.addEventListener("click", () => {
+            if (window.gsap)
+              gsap.fromTo(
+                startBtn,
+                { scale: 1 },
+                { scale: 0.96, duration: 0.1, yoyo: true, repeat: 1 },
+              );
+            try {
+              if (
+                window.parent &&
+                typeof window.parent.nextSlide === "function"
+              ) {
+                window.parent.nextSlide();
+                return;
+              }
+              if (window.parent && window.parent !== window) {
+                window.parent.postMessage(
+                  { type: "BEC_NAV", action: "next" },
+                  "*",
+                );
+                return;
+              }
+            } catch (e) {}
+            window.location.href = "slide-2.html";
+          });
+        }
+
+        // Mouse parallax on 3D elements
+        document.addEventListener("mousemove", (e) => {
+          const cx = window.innerWidth / 2;
+          const cy = window.innerHeight / 2;
+          const dx = (e.clientX - cx) / cx;
+          const dy = (e.clientY - cy) / cy;
+          const card = document.querySelector(".card-3d");
+          if (card) {
+            card.style.transform = `rotateX(${18 - dy * 6}deg) rotateY(${-22 + dx * 8}deg) rotateZ(2deg)`;
+          }
+        });
+      });
+    </script>
+  </body>
+</html>

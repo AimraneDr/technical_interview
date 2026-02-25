@@ -1,0 +1,819 @@
+<!doctype html>
+<html lang="en" class="h-full">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Boston English Center - Quick Revision</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800;900&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+
+    <script>
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ["Plus Jakarta Sans", "ui-sans-serif", "system-ui"],
+            },
+          },
+        },
+      };
+      function applyInitialTheme() {
+        const saved = localStorage.getItem("editor-theme-preference");
+        const prefersDark = window.matchMedia(
+          "(prefers-color-scheme: dark)",
+        ).matches;
+        document.documentElement.classList.toggle(
+          "dark",
+          saved ? saved === "dark" : prefersDark,
+        );
+      }
+      applyInitialTheme();
+      window.addEventListener("message", (event) => {
+        if (event.data?.type === "SET_THEME") {
+          document.documentElement.classList.toggle(
+            "dark",
+            event.data.theme === "dark",
+          );
+          localStorage.setItem("editor-theme-preference", event.data.theme);
+        }
+      });
+    </script>
+
+    <style>
+      /* ── Card states ── */
+      .q-card {
+        transition:
+          transform 0.2s,
+          box-shadow 0.2s;
+      }
+      .q-card.answered {
+        pointer-events: none;
+      }
+
+      /* True/False base buttons */
+      .tf-btn {
+        position: relative;
+        overflow: hidden;
+        transition: all 0.18s ease;
+      }
+      .tf-btn::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        opacity: 0;
+        transition: opacity 0.2s;
+      }
+      .tf-btn:active::after {
+        opacity: 0.15;
+        background: white;
+      }
+
+      /* Selected state */
+      .btn-true.selected {
+        background: #10b981;
+        color: white;
+        box-shadow: 0 4px 16px rgba(16, 185, 129, 0.35);
+      }
+      .btn-false.selected {
+        background: #f43f5e;
+        color: white;
+        box-shadow: 0 4px 16px rgba(244, 63, 94, 0.35);
+      }
+
+      /* Result states (after submit) */
+      .btn-true.correct-answer {
+        background: #10b981 !important;
+        color: white !important;
+        box-shadow: 0 4px 20px rgba(16, 185, 129, 0.5) !important;
+        transform: scale(1.04);
+      }
+      .btn-false.correct-answer {
+        background: #10b981 !important;
+        color: white !important;
+        box-shadow: 0 4px 20px rgba(16, 185, 129, 0.5) !important;
+        transform: scale(1.04);
+      }
+      .btn-true.wrong-answer {
+        background: #f43f5e !important;
+        color: white !important;
+        opacity: 0.75;
+      }
+      .btn-false.wrong-answer {
+        background: #f43f5e !important;
+        color: white !important;
+        opacity: 0.75;
+      }
+
+      /* Card result borders */
+      .q-card.result-correct {
+        border-color: rgba(16, 185, 129, 0.6) !important;
+        box-shadow:
+          0 0 0 2px rgba(16, 185, 129, 0.25),
+          0 8px 30px rgba(16, 185, 129, 0.15);
+      }
+      .q-card.result-wrong {
+        border-color: rgba(244, 63, 94, 0.5) !important;
+        box-shadow:
+          0 0 0 2px rgba(244, 63, 94, 0.2),
+          0 8px 30px rgba(244, 63, 94, 0.1);
+      }
+
+      /* Explanation box */
+      .explanation {
+        max-height: 0;
+        overflow: hidden;
+        transition:
+          max-height 0.4s ease,
+          opacity 0.3s ease,
+          margin 0.3s ease;
+        opacity: 0;
+        margin-top: 0;
+      }
+      .explanation.open {
+        max-height: 120px;
+        opacity: 1;
+        margin-top: 12px;
+      }
+
+      /* Result badge */
+      .result-badge {
+        position: absolute;
+        top: -10px;
+        right: -10px;
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 15px;
+        opacity: 0;
+        transform: scale(0);
+        transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+        z-index: 10;
+      }
+      .result-badge.show {
+        opacity: 1;
+        transform: scale(1);
+      }
+      .result-badge.badge-correct {
+        background: #10b981;
+        box-shadow: 0 4px 12px rgba(16, 185, 129, 0.45);
+      }
+      .result-badge.badge-wrong {
+        background: #f43f5e;
+        box-shadow: 0 4px 12px rgba(244, 63, 94, 0.35);
+      }
+
+      /* Submit button */
+      #submit-btn {
+        transition: all 0.2s ease;
+      }
+      #submit-btn:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+        transform: none !important;
+      }
+
+      /* Score banner */
+      #score-banner {
+        max-height: 0;
+        overflow: hidden;
+        opacity: 0;
+        transition:
+          max-height 0.5s ease,
+          opacity 0.4s ease;
+      }
+      #score-banner.open {
+        max-height: 160px;
+        opacity: 1;
+      }
+
+      /* Entrance */
+      .hero-title,
+      .hero-subtitle,
+      .audio-player,
+      .q-card,
+      #submit-row {
+        opacity: 0;
+      }
+
+      /* Waveform bars */
+      .wave-bar {
+        width: 3px;
+        border-radius: 3px;
+        background: linear-gradient(to top, #6366f1, #60a5fa);
+        animation: wavePulse 1.2s ease-in-out infinite;
+        transform-origin: bottom;
+      }
+      @keyframes wavePulse {
+        0%,
+        100% {
+          transform: scaleY(0.3);
+          opacity: 0.5;
+        }
+        50% {
+          transform: scaleY(1);
+          opacity: 1;
+        }
+      }
+    </style>
+  </head>
+
+  <body
+    class="h-full overflow-x-hidden bg-slate-50 text-slate-900 dark:bg-slate-900 dark:text-slate-50"
+  >
+    <!-- Background blobs -->
+    <div class="pointer-events-none fixed inset-0 z-0">
+      <div
+        class="absolute -top-28 -left-28 h-80 w-80 rounded-full bg-indigo-500/15 blur-3xl dark:bg-indigo-500/25"
+      ></div>
+      <div
+        class="absolute -bottom-36 -right-28 h-96 w-96 rounded-full bg-blue-500/10 blur-3xl dark:bg-blue-500/20"
+      ></div>
+      <div
+        class="absolute left-1/2 top-[85%] -translate-x-1/2 h-[28rem] w-[28rem] rounded-full bg-emerald-500/10 blur-3xl dark:bg-emerald-500/15"
+      ></div>
+    </div>
+
+    <main
+      class="relative z-10 min-h-[100dvh] flex flex-col items-center justify-center px-4 py-10 lg:px-12"
+    >
+      <div class="w-full max-w-[1100px] flex flex-col gap-8">
+        <!-- Header -->
+        <div
+          class="text-section z-10 flex flex-col items-center justify-center text-center mt-2 lg:mt-4"
+        >
+          <h1
+            class="hero-title mb-2 text-3xl sm:text-4xl lg:text-5xl font-black leading-tight tracking-tight"
+          >
+            First let's do a
+            <span
+              class="bg-gradient-to-br from-indigo-600 to-blue-500 bg-clip-text text-transparent"
+              >quick revision!</span
+            >
+          </h1>
+          <p
+            class="hero-subtitle max-w-[580px] text-base lg:text-lg font-bold leading-relaxed text-slate-500 dark:text-slate-400"
+          >
+            Listen to the audio, then answer True or False for each statement.
+          </p>
+        </div>
+
+        <!-- Audio Player -->
+        <div
+          class="audio-player relative w-full max-w-3xl mx-auto rounded-2xl border-2 border-white/60 bg-white/50 p-4 lg:p-5 shadow-xl backdrop-blur-md dark:border-slate-700/50 dark:bg-slate-800/50 z-20"
+        >
+          <audio
+            id="main-audio"
+            src="../resources/slide-1/slide-1-audio.mp3"
+          ></audio>
+
+          <div class="flex items-center gap-5 sm:gap-7">
+            <!-- Play/Pause -->
+            <button
+              id="play-pause-btn"
+              class="group relative flex h-14 w-14 sm:h-16 sm:w-16 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-white shadow-xl transition-transform hover:scale-105 active:scale-95"
+            >
+              <svg
+                id="icon-play"
+                class="h-7 w-7 ml-1 fill-current"
+                viewBox="0 0 24 24"
+              >
+                <path d="M8 5v14l11-7z" />
+              </svg>
+              <svg
+                id="icon-pause"
+                class="h-7 w-7 hidden fill-current"
+                viewBox="0 0 24 24"
+              >
+                <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" />
+              </svg>
+            </button>
+
+            <!-- Waveform + progress -->
+            <div class="flex-1 flex flex-col gap-2">
+              <div
+                class="flex justify-between text-sm font-bold text-slate-600 dark:text-slate-300"
+              >
+                <div class="flex items-center gap-2">
+                  <!-- Animated waveform (visible only when playing) -->
+                  <div id="waveform" class="hidden items-end gap-[3px] h-5">
+                    <div class="wave-bar h-3" style="animation-delay: 0s"></div>
+                    <div
+                      class="wave-bar h-5"
+                      style="animation-delay: 0.1s"
+                    ></div>
+                    <div
+                      class="wave-bar h-4"
+                      style="animation-delay: 0.2s"
+                    ></div>
+                    <div
+                      class="wave-bar h-5"
+                      style="animation-delay: 0.15s"
+                    ></div>
+                    <div
+                      class="wave-bar h-3"
+                      style="animation-delay: 0.05s"
+                    ></div>
+                    <div
+                      class="wave-bar h-4"
+                      style="animation-delay: 0.25s"
+                    ></div>
+                    <div
+                      class="wave-bar h-2"
+                      style="animation-delay: 0.3s"
+                    ></div>
+                  </div>
+                  <span>Listening Exercise</span>
+                </div>
+                <span
+                  id="time-display"
+                  class="font-medium opacity-60 tabular-nums"
+                  >0:00 / 0:00</span
+                >
+              </div>
+              <div
+                class="h-2.5 w-full cursor-pointer overflow-hidden rounded-full bg-slate-200/80 dark:bg-slate-700/80 shadow-inner"
+                id="progress-container"
+              >
+                <div
+                  id="progress-bar"
+                  class="h-full w-0 rounded-full bg-gradient-to-r from-indigo-500 to-blue-400 transition-all duration-75"
+                ></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Score Banner (hidden until submit) -->
+        <div
+          id="score-banner"
+          class="w-full rounded-[1.5rem] border-2 border-emerald-200/60 bg-emerald-50/60 backdrop-blur-sm dark:border-emerald-500/30 dark:bg-emerald-900/20 px-6 py-4 flex items-center justify-between gap-4 flex-wrap"
+        >
+          <div class="flex items-center gap-3">
+            <span id="score-emoji" class="text-3xl">🎉</span>
+            <div>
+              <p
+                id="score-title"
+                class="font-black text-lg text-emerald-700 dark:text-emerald-300"
+              ></p>
+              <p
+                id="score-subtitle"
+                class="text-sm text-emerald-600/80 dark:text-emerald-400/80 font-medium"
+              ></p>
+            </div>
+          </div>
+          <div id="score-pills" class="flex gap-2"></div>
+        </div>
+
+        <!-- Quiz Cards -->
+        <div
+          class="quiz-section grid grid-cols-1 md:grid-cols-3 gap-4 lg:gap-6 z-10 w-full items-stretch"
+        >
+          <div
+            class="q-card relative flex flex-col justify-between rounded-[1.5rem] border border-white/80 bg-white/60 p-6 shadow-lg backdrop-blur-sm dark:border-slate-700/50 dark:bg-slate-800/60"
+            data-correct="false"
+          >
+            <div class="result-badge"><span></span></div>
+            <p
+              class="mb-5 text-base font-semibold text-slate-800 dark:text-slate-100 leading-snug"
+            >
+              1. You should always pay your water bill before your rent.
+            </p>
+            <div class="flex flex-col gap-3">
+              <div class="flex gap-3">
+                <button
+                  class="tf-btn btn-true flex-1 rounded-xl bg-slate-100/80 py-3 font-bold text-slate-600 hover:bg-emerald-100 hover:text-emerald-700 dark:bg-slate-700/80 dark:text-slate-300 dark:hover:bg-emerald-900/40 dark:hover:text-emerald-400"
+                  data-value="true"
+                >
+                  ✓ True
+                </button>
+                <button
+                  class="tf-btn btn-false flex-1 rounded-xl bg-slate-100/80 py-3 font-bold text-slate-600 hover:bg-rose-100 hover:text-rose-700 dark:bg-slate-700/80 dark:text-slate-300 dark:hover:bg-rose-900/40 dark:hover:text-rose-400"
+                  data-value="false"
+                >
+                  ✗ False
+                </button>
+              </div>
+              <div
+                class="explanation rounded-xl bg-rose-50 dark:bg-rose-900/25 px-4 py-2.5 border border-rose-200/60 dark:border-rose-500/30"
+              >
+                <p
+                  class="text-xs font-bold text-rose-600 dark:text-rose-400 mb-0.5"
+                >
+                  💡 Correct Answer: <span class="uppercase">False</span>
+                </p>
+                <p class="text-xs text-rose-500/90 dark:text-rose-300/80">
+                  Rent is typically the most important bill to prioritize. Water
+                  and utilities come after.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div
+            class="q-card relative flex flex-col justify-between rounded-[1.5rem] border border-white/80 bg-white/60 p-6 shadow-lg backdrop-blur-sm dark:border-slate-700/50 dark:bg-slate-800/60"
+            data-correct="true"
+          >
+            <div class="result-badge"><span></span></div>
+            <p
+              class="mb-5 text-base font-semibold text-slate-800 dark:text-slate-100 leading-snug"
+            >
+              2. Setting up automatic payments can help avoid late fees.
+            </p>
+            <div class="flex flex-col gap-3">
+              <div class="flex gap-3">
+                <button
+                  class="tf-btn btn-true flex-1 rounded-xl bg-slate-100/80 py-3 font-bold text-slate-600 hover:bg-emerald-100 hover:text-emerald-700 dark:bg-slate-700/80 dark:text-slate-300 dark:hover:bg-emerald-900/40 dark:hover:text-emerald-400"
+                  data-value="true"
+                >
+                  ✓ True
+                </button>
+                <button
+                  class="tf-btn btn-false flex-1 rounded-xl bg-slate-100/80 py-3 font-bold text-slate-600 hover:bg-rose-100 hover:text-rose-700 dark:bg-slate-700/80 dark:text-slate-300 dark:hover:bg-rose-900/40 dark:hover:text-rose-400"
+                  data-value="false"
+                >
+                  ✗ False
+                </button>
+              </div>
+              <div
+                class="explanation rounded-xl bg-rose-50 dark:bg-rose-900/25 px-4 py-2.5 border border-rose-200/60 dark:border-rose-500/30"
+              >
+                <p
+                  class="text-xs font-bold text-rose-600 dark:text-rose-400 mb-0.5"
+                >
+                  💡 Correct Answer: <span class="uppercase">True</span>
+                </p>
+                <p class="text-xs text-rose-500/90 dark:text-rose-300/80">
+                  Automatic payments ensure bills are paid on time, preventing
+                  late charges and penalties.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div
+            class="q-card relative flex flex-col justify-between rounded-[1.5rem] border border-white/80 bg-white/60 p-6 shadow-lg backdrop-blur-sm dark:border-slate-700/50 dark:bg-slate-800/60"
+            data-correct="true"
+          >
+            <div class="result-badge"><span></span></div>
+            <p
+              class="mb-5 text-base font-semibold text-slate-800 dark:text-slate-100 leading-snug"
+            >
+              3. The speaker recommends keeping receipts for at least 6 months.
+            </p>
+            <div class="flex flex-col gap-3">
+              <div class="flex gap-3">
+                <button
+                  class="tf-btn btn-true flex-1 rounded-xl bg-slate-100/80 py-3 font-bold text-slate-600 hover:bg-emerald-100 hover:text-emerald-700 dark:bg-slate-700/80 dark:text-slate-300 dark:hover:bg-emerald-900/40 dark:hover:text-emerald-400"
+                  data-value="true"
+                >
+                  ✓ True
+                </button>
+                <button
+                  class="tf-btn btn-false flex-1 rounded-xl bg-slate-100/80 py-3 font-bold text-slate-600 hover:bg-rose-100 hover:text-rose-700 dark:bg-slate-700/80 dark:text-slate-300 dark:hover:bg-rose-900/40 dark:hover:text-rose-400"
+                  data-value="false"
+                >
+                  ✗ False
+                </button>
+              </div>
+              <div
+                class="explanation rounded-xl bg-rose-50 dark:bg-rose-900/25 px-4 py-2.5 border border-rose-200/60 dark:border-rose-500/30"
+              >
+                <p
+                  class="text-xs font-bold text-rose-600 dark:text-rose-400 mb-0.5"
+                >
+                  💡 Correct Answer: <span class="uppercase">True</span>
+                </p>
+                <p class="text-xs text-rose-500/90 dark:text-rose-300/80">
+                  Keeping receipts for 6 months helps track spending and resolve
+                  any billing disputes.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Submit Row -->
+        <div
+          id="submit-row"
+          class="sticky bottom-4 z-30 flex items-center justify-center gap-4 pb-2 lg:pb-4 bg-gradient-to-t from-slate-50/90 via-slate-50/70 to-transparent dark:from-slate-900/90 dark:via-slate-900/70 dark:to-transparent pt-6 -mx-4 lg:-mx-0 px-4 lg:px-0"
+        >
+          <button
+            id="submit-btn"
+            disabled
+            class="group flex items-center gap-3 rounded-[1.2rem] bg-slate-900 px-8 py-4 text-base font-black text-white shadow-xl transition-all hover:scale-105 active:scale-95 dark:bg-white dark:text-slate-900"
+          >
+            <span>Check Answers</span>
+            <span
+              class="flex h-7 w-7 items-center justify-center rounded-full bg-indigo-500 text-sm transition-transform group-hover:rotate-12"
+              >✓</span
+            >
+          </button>
+          <p
+            id="answers-hint"
+            class="text-sm font-semibold text-slate-400 dark:text-slate-500"
+          >
+            Answer all 3 questions first
+          </p>
+        </div>
+      </div>
+    </main>
+
+    <script>
+      document.addEventListener("DOMContentLoaded", () => {
+        // ── GSAP Entrance ──
+        if (window.gsap) {
+          const tl = gsap.timeline();
+          tl.to(".hero-title", {
+            opacity: 1,
+            y: -10,
+            duration: 0.6,
+            ease: "power4.out",
+          })
+            .to(
+              ".hero-subtitle",
+              { opacity: 1, y: -8, duration: 0.5, ease: "power3.out" },
+              "-=0.35",
+            )
+            .to(
+              ".audio-player",
+              { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" },
+              "-=0.25",
+            )
+            .to(
+              ".q-card",
+              {
+                opacity: 1,
+                y: 0,
+                duration: 0.5,
+                stagger: 0.12,
+                ease: "back.out(1.4)",
+              },
+              "-=0.3",
+            )
+            .to("#submit-row", { opacity: 1, duration: 0.4 }, "-=0.1");
+        } else {
+          document
+            .querySelectorAll(
+              ".hero-title,.hero-subtitle,.audio-player,.q-card,#submit-row",
+            )
+            .forEach((el) => (el.style.opacity = 1));
+        }
+
+        // ── Audio Player ──
+        const audio = document.getElementById("main-audio");
+        const playBtn = document.getElementById("play-pause-btn");
+        const iconPlay = document.getElementById("icon-play");
+        const iconPause = document.getElementById("icon-pause");
+        const progBar = document.getElementById("progress-bar");
+        const progCont = document.getElementById("progress-container");
+        const timeDisp = document.getElementById("time-display");
+        const waveform = document.getElementById("waveform");
+
+        const fmt = (t) =>
+          isNaN(t)
+            ? "0:00"
+            : `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+
+        audio.addEventListener("loadedmetadata", () => {
+          timeDisp.textContent = `0:00 / ${fmt(audio.duration)}`;
+        });
+        audio.addEventListener("timeupdate", () => {
+          progBar.style.width = `${(audio.currentTime / audio.duration) * 100}%`;
+          timeDisp.textContent = `${fmt(audio.currentTime)} / ${fmt(audio.duration)}`;
+        });
+        audio.addEventListener("ended", () => {
+          iconPlay.classList.remove("hidden");
+          iconPause.classList.add("hidden");
+          waveform.classList.remove("flex");
+          waveform.classList.add("hidden");
+        });
+        playBtn.addEventListener("click", () => {
+          if (audio.paused) {
+            audio.play();
+            iconPlay.classList.add("hidden");
+            iconPause.classList.remove("hidden");
+            waveform.classList.remove("hidden");
+            waveform.classList.add("flex");
+          } else {
+            audio.pause();
+            iconPlay.classList.remove("hidden");
+            iconPause.classList.add("hidden");
+            waveform.classList.remove("flex");
+            waveform.classList.add("hidden");
+          }
+        });
+        progCont.addEventListener("click", (e) => {
+          audio.currentTime =
+            (e.offsetX / progCont.clientWidth) * audio.duration;
+        });
+
+        // ── Quiz Logic ──
+        const cards = document.querySelectorAll(".q-card");
+        const submitBtn = document.getElementById("submit-btn");
+        const hint = document.getElementById("answers-hint");
+        const selections = {}; // cardIndex → 'true'|'false'
+
+        cards.forEach((card, idx) => {
+          const trueBtn = card.querySelector(".btn-true");
+          const falseBtn = card.querySelector(".btn-false");
+
+          trueBtn.addEventListener("click", () =>
+            select(card, idx, trueBtn, falseBtn, "true"),
+          );
+          falseBtn.addEventListener("click", () =>
+            select(card, idx, falseBtn, trueBtn, "false"),
+          );
+        });
+
+        function select(card, idx, clicked, other, value) {
+          clicked.classList.add("selected");
+          other.classList.remove("selected");
+          selections[idx] = value;
+          // Check if all answered
+          if (Object.keys(selections).length === cards.length) {
+            submitBtn.disabled = false;
+            hint.textContent = "Ready! Check your answers.";
+            hint.classList.add("text-indigo-500", "dark:text-indigo-400");
+            hint.classList.remove("text-slate-400", "dark:text-slate-500");
+            if (window.gsap)
+              gsap.fromTo(
+                submitBtn,
+                { scale: 1 },
+                {
+                  scale: 1.06,
+                  yoyo: true,
+                  repeat: 1,
+                  duration: 0.2,
+                  ease: "power2.out",
+                },
+              );
+          }
+        }
+
+        // ── Submit / Reveal ──
+        submitBtn.addEventListener("click", () => {
+          if (submitBtn.disabled) return;
+
+          let correct = 0;
+          const total = cards.length;
+
+          cards.forEach((card, idx) => {
+            card.classList.add("answered");
+            const trueBtn = card.querySelector(".btn-true");
+            const falseBtn = card.querySelector(".btn-false");
+            const rightAnswer = card.dataset.correct; // "true" | "false"
+            const userAnswer = selections[idx];
+            const isCorrect = userAnswer === rightAnswer;
+            const badge = card.querySelector(".result-badge");
+            const explanation = card.querySelector(".explanation");
+
+            if (isCorrect) {
+              correct++;
+              card.classList.add("result-correct");
+              badge.classList.add("show", "badge-correct");
+              badge.querySelector("span").textContent = "✓";
+              // Highlight correct button
+              const correctBtn = rightAnswer === "true" ? trueBtn : falseBtn;
+              correctBtn.classList.add("correct-answer");
+            } else {
+              card.classList.add("result-wrong");
+              badge.classList.add("show", "badge-wrong");
+              badge.querySelector("span").textContent = "✗";
+              // Mark user's wrong selection
+              const wrongBtn = userAnswer === "true" ? trueBtn : falseBtn;
+              const correctBtn = rightAnswer === "true" ? trueBtn : falseBtn;
+              wrongBtn.classList.add("wrong-answer");
+              correctBtn.classList.add("correct-answer");
+              // Show explanation
+              explanation.classList.add("open");
+            }
+          });
+
+          // Show score banner
+          showScore(correct, total);
+
+          // Hide submit row
+          if (window.gsap)
+            gsap.to("#submit-row", {
+              opacity: 0,
+              y: 10,
+              duration: 0.3,
+              onComplete: () =>
+                (document.getElementById("submit-row").style.display = "none"),
+            });
+          else document.getElementById("submit-row").style.display = "none";
+
+          // Send SLIDE_COMPLETE
+          window.parent.postMessage({ type: "SLIDE_COMPLETE" }, "*");
+        });
+
+        function showScore(correct, total) {
+          const banner = document.getElementById("score-banner");
+          const emoji = document.getElementById("score-emoji");
+          const title = document.getElementById("score-title");
+          const subtitle = document.getElementById("score-subtitle");
+          const pills = document.getElementById("score-pills");
+
+          const pct = correct / total;
+          if (pct === 1) {
+            emoji.textContent = "🏆";
+            title.textContent = "Perfect Score!";
+            subtitle.textContent = "Amazing! You got everything right.";
+          } else if (pct >= 0.5) {
+            emoji.textContent = "👍";
+            title.textContent = `${correct} out of ${total} correct`;
+            subtitle.textContent =
+              "Good effort! Review the highlighted answers below.";
+          } else {
+            emoji.textContent = "💪";
+            title.textContent = `${correct} out of ${total} correct`;
+            subtitle.textContent =
+              "Keep practicing — check the explanations below!";
+          }
+
+          // Color banner based on score
+          if (pct < 1) {
+            banner.classList.remove(
+              "border-emerald-200/60",
+              "bg-emerald-50/60",
+              "dark:border-emerald-500/30",
+              "dark:bg-emerald-900/20",
+            );
+            if (pct >= 0.5) {
+              banner.classList.add(
+                "border-amber-200/60",
+                "bg-amber-50/60",
+                "dark:border-amber-500/30",
+                "dark:bg-amber-900/20",
+              );
+              title.classList.add("text-amber-700", "dark:text-amber-300");
+              subtitle.classList.add(
+                "text-amber-600/80",
+                "dark:text-amber-400/80",
+              );
+              emoji.textContent = "📝";
+            } else {
+              banner.classList.add(
+                "border-rose-200/60",
+                "bg-rose-50/60",
+                "dark:border-rose-500/30",
+                "dark:bg-rose-900/20",
+              );
+              title.classList.add("text-rose-700", "dark:text-rose-300");
+              subtitle.classList.add(
+                "text-rose-600/80",
+                "dark:text-rose-400/80",
+              );
+            }
+          } else {
+            title.classList.add("text-emerald-700", "dark:text-emerald-300");
+            subtitle.classList.add(
+              "text-emerald-600/80",
+              "dark:text-emerald-400/80",
+            );
+          }
+
+          // Per-question pills
+          pills.innerHTML = "";
+          cards.forEach((c, i) => {
+            const isCorrect = selections[i] === c.dataset.correct;
+            const pill = document.createElement("div");
+            pill.className = `flex items-center justify-center w-8 h-8 rounded-full text-sm font-black text-white ${isCorrect ? "bg-emerald-500" : "bg-rose-500"}`;
+            pill.textContent = isCorrect ? "✓" : "✗";
+            pills.appendChild(pill);
+          });
+
+          banner.classList.add("open");
+          if (window.gsap)
+            gsap.fromTo(
+              banner,
+              { y: -10, opacity: 0 },
+              { y: 0, opacity: 1, duration: 0.5, ease: "back.out(1.4)" },
+            );
+        }
+
+        // ── Safe Audio Handover ──
+        window.stopSlideAudio = function () {
+          audio.pause();
+          audio.currentTime = 0;
+          iconPlay.classList.remove("hidden");
+          iconPause.classList.add("hidden");
+          waveform.classList.remove("flex");
+          waveform.classList.add("hidden");
+        };
+      });
+    </script>
+  </body>
+</html>
